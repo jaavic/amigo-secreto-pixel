@@ -64,6 +64,10 @@ function Supa(cfg){
     async sendGift(id){err(await sb.rpc('send_gift',{p_id:id}))},
     async saveLook(l){err(await sb.rpc('save_look',{p_look:l}))},
     async setMotto(m){err(await sb.rpc('set_motto',{p_motto:m}))},
+    client:()=>sb,
+    async loadHome(){return err(await sb.from('home_items').select('uid,owner,item,x,y,flip'))||[]},
+    async placeHome(it){err(await sb.rpc('place_home_item',{p_item:it.item,p_x:it.x,p_y:it.y,p_flip:!!it.flip}))},
+    async removeHome(item){err(await sb.rpc('remove_home_item',{p_item:item}))},
     onChange(cb){try{sb.channel('asp').on('postgres_changes',{event:'*',schema:'public',table:'challenges'},cb).on('postgres_changes',{event:'INSERT',schema:'public',table:'runs'},cb).subscribe()}catch(e){}},
   };
 }
@@ -74,7 +78,7 @@ function Demo(){
   const blank=()=>({settings:{...SETTINGS_DEFAULT},runs:[],retos:[],quiz:[],challenges:[],scores:[],wishes:[],fund:[],assignments:[],guesses:[],items:[],looks:[],eggs:[],seq:1});
   let db;try{db=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
   if(!db||!db.items)db=blank();if(!db.eggs)db.eggs=[];
-  let me=null;try{me=localStorage.getItem('asp2_demo_me')}catch(e){}
+  let me=null;try{me=sessionStorage.getItem('asp2_demo_me')}catch(e){}
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
   const nid=()=>db.seq++;
   const now=()=>new Date().toISOString();
@@ -91,8 +95,12 @@ function Demo(){
   return{
     mode:'demo',
     async init(){return{user:me?{email:'demo'}:null,me}},
-    async demoLogin(p){me=p;try{localStorage.setItem('asp2_demo_me',p)}catch(e){}},
-    async logout(){me=null;try{localStorage.removeItem('asp2_demo_me')}catch(e){}},
+    async demoLogin(p){me=p;try{sessionStorage.setItem('asp2_demo_me',p);localStorage.setItem('asp2_demo_me',p)}catch(e){}},
+    async logout(){me=null;try{sessionStorage.removeItem('asp2_demo_me');localStorage.removeItem('asp2_demo_me')}catch(e){}},
+    client:()=>null,
+    async loadHome(){try{return JSON.parse(localStorage.getItem('asp_home_demo')||'[]')}catch(e){return[]}},
+    async placeHome(it){need();const l=await this.loadHome();const uid=me+':'+it.item;const i=l.findIndex(q=>q.uid===uid);const row={uid,owner:me,item:it.item,x:it.x,y:it.y,flip:!!it.flip};if(i>=0)l[i]=row;else l.push(row);localStorage.setItem('asp_home_demo',JSON.stringify(l))},
+    async removeHome(item){need();const l=(await this.loadHome()).filter(q=>q.uid!==me+':'+item);localStorage.setItem('asp_home_demo',JSON.stringify(l))},
     onAuth(){},
     async load(){
       const vis=db.scores.filter(s=>s.player_id===me||db.challenges.find(c=>c.id===s.challenge_id)?.status==='done');

@@ -311,3 +311,39 @@ textarea{resize:vertical;min-height:90px;font-family:inherit;line-height:1.35}
 .gtop li{display:flex;justify-content:space-between;gap:8px;padding:1px 0}
 .gtop li b{font-family:var(--h)}
 .gtop li small{color:var(--muted)}
+
+/* ===== controles tipo consola sobre la escena ===== */
+.ctrl{position:absolute;left:0;right:0;bottom:6px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 8px;pointer-events:none}
+.ctrl.off{display:none}
+.pad{pointer-events:auto;display:grid;grid-template-columns:repeat(3,30px);grid-template-rows:repeat(3,26px);gap:2px;opacity:.82}
+.pad button,.abtn button,.stools button{border:0;font:700 13px var(--b);color:#fff;background:rgba(30,30,44,.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.pad button{border-radius:8px;padding:0}
+.pad button:active,.pad button.on{background:rgba(44,110,58,.85)}
+.pad [data-d=u]{grid-column:2;grid-row:1}.pad [data-d=l]{grid-column:1;grid-row:2}.pad [data-d=r]{grid-column:3;grid-row:2}.pad [data-d=d]{grid-column:2;grid-row:3}
+.abtn{pointer-events:auto;display:flex;gap:8px;align-items:flex-end;opacity:.88}
+.abtn button{width:42px;height:42px;border-radius:50%;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.abtn button small{font-size:8px;opacity:.8}
+.abtn #bSnow{background:rgba(56,112,224,.7);margin-bottom:14px}.abtn #bJump{background:rgba(224,72,72,.7)}
+.abtn button:active{transform:scale(.92)}
+.stools{position:absolute;left:8px;top:40px;display:flex;flex-direction:column;gap:4px}
+.stools button{width:30px;height:30px;border-radius:9px;font-size:15px;padding:0}
+.emotes{position:absolute;left:44px;top:40px;display:grid;gap:4px;background:rgba(255,253,248,.96);border:2px solid var(--line);border-radius:12px;padding:6px;z-index:3}
+.emotes button{border:0;background:#f6efe2;border-radius:8px;padding:6px 10px;font:700 13px var(--b);text-align:left;cursor:pointer}
+.worldBtn{position:absolute;right:8px;bottom:58px;border:0;border-radius:999px;padding:6px 12px;font:800 12px var(--b);color:#fff;background:linear-gradient(90deg,#2c6e3a,#3d9a4c);box-shadow:0 3px 0 #1c4e28;cursor:pointer;animation:nudge 1.6s ease-in-out infinite}
+.worldBtn b{display:inline-block;animation:arrow 1s ease-in-out infinite}
+@keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(3px)}}
+@keyframes arrow{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+.scene.slideOut{animation:slideOut .32s ease-in both}.scene.slideIn{animation:slideIn .38s ease-out both}
+.scene.slideOutR{animation:slideOutR .32s ease-in both}.scene.slideInL{animation:slideInL .38s ease-out both}
+@keyframes slideOut{to{transform:translateX(-100%);opacity:.3}}@keyframes slideIn{from{transform:translateX(100%);opacity:.3}to{transform:none;opacity:1}}
+@keyframes slideOutR{to{transform:translateX(100%);opacity:.3}}@keyframes slideInL{from{transform:translateX(-100%);opacity:.3}to{transform:none;opacity:1}}
+.chatbar{display:flex;gap:8px;margin:8px 0 0}.chatbar input{flex:1}
+.livebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 2px 0;font:700 12px var(--b);color:var(--muted)}
+.livebar .chip{background:#fffdf8;border:2px solid var(--line);border-radius:999px;padding:3px 9px;display:inline-flex;gap:5px;align-items:center}
+.livebar .dot{width:8px;height:8px;border-radius:50%;background:#30c050;box-shadow:0 0 0 2px #30c05033}
+.homeinv .invgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
+.inv{border:2px solid var(--line);background:#fffdf8;border-radius:12px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;font:700 11px var(--b);color:var(--ink);cursor:pointer;text-align:center;line-height:1.15}
+.inv canvas{width:44px;height:44px;image-rendering:pixelated}
+.inv.placed{background:#eef6ea;border-color:#9cc88c}.inv.placed small{color:#2c6e3a}
+.inv.sel{outline:3px solid #f2c14a}
+.inv small{font-size:10px;color:var(--muted)}

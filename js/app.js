@@ -121,7 +121,7 @@ async function startNow(){
     if(r.needPass){$('spUser').value=r.email||'';show('vSetPass');setTimeout(()=>$('spPass').focus(),100);return}
     me=r.me;if(loginScene){loginScene.destroy();loginScene=null}
     show('vHome');await Backend.forfeitStale();await Backend.claimGifts();await refresh(true);freshStart();route();
-    scene=Scene.create($('scene'),{place:isXmas()?'in':'out',getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),meId:me,intro:!ls.get('asp_intro_'+me),onTap:tapActor,eggKey:'asp_egg_'+me,onEgg:(first,src)=>{FX.confetti(160,.5,.2);if(!first)return;if(src==='window')toast('💛 Descubriste el secreto de Nochebuena: ¡nuestras mascotas están aquí! (es un regalo, no da puntos)','good',6000);else toast('✨ ¡Descubriste el secreto de las nubes! '+(EGG_COMPETE.includes(me)?'Anótalo en el desafío principal':'Cuéntalo en el desafío principal (tú juegas por diversión)'),'good',5000)}});
+    scene=Scene.create($('scene'),{place:placeFor(),onMe:onMeMove,onItemTap:itemTap,onPet:id=>Live.send({t:'pet',w:world,pet:id}),getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),meId:me,intro:!ls.get('asp_intro_'+me),onTap:tapActor,eggKey:'asp_egg_'+me,onEgg:(first,src)=>{FX.confetti(160,.5,.2);if(!first)return;if(src==='window')toast('💛 Descubriste el secreto de Nochebuena: ¡nuestras mascotas están aquí! (es un regalo, no da puntos)','good',6000);else toast('✨ ¡Descubriste el secreto de las nubes! '+(EGG_COMPETE.includes(me)?'Anótalo en el desafío principal':'Cuéntalo en el desafío principal (tú juegas por diversión)'),'good',5000)}});
     ls.set('asp_intro_'+me,'1');
     Backend.onChange(debounce(()=>{if(!ctx)refresh()},800));
     setInterval(()=>{if(!ctx)refresh()},45000);
@@ -129,12 +129,13 @@ async function startNow(){
     setTimeout(()=>notifyNew(true),900);
     if(window.ASP_CONFIG&&ASP_CONFIG.PREVIEW)$('previewBox').hidden=false;
     setTimeout(checkXmas,1500);setInterval(checkXmas,15000);setInterval(eggReminder,60000);
+    startLive();loadHome();renderWorld();if(ls.get('asp_pad')==='0')$('ctrl').classList.add('off');
   }catch(e){console.error(e);show('vLogin');$('loginErr').textContent='Error: '+e.message}
 }
 // Cada vez que se crea la base de datos de nuevo (temporada nueva), se borra todo lo guardado en este navegador
 function freshStart(){
   const season=(D.settings.season||'demo')+'|'+Backend.mode;if(ls.get('asp_season')===season)return;
-  const keep=Backend.mode==='demo'?['asp_mute','asp_music','asp2_demo','asp2_demo_me']:['asp_mute','asp_music'];
+  const keep=Backend.mode==='demo'?['asp_mute','asp_music','asp2_demo','asp2_demo_me','asp_home_demo']:['asp_mute','asp_music'];
   try{Object.keys(localStorage).filter(k=>k.startsWith('asp')&&!keep.includes(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
   ls.set('asp_season',season);
 }
@@ -473,9 +474,8 @@ const isXmas=()=>Date.now()>=XMAS_AT||ls.get('asp_simxmas')==='1';
 let cineOn=false;
 function checkXmas(){
   if(!scene||cineOn)return;
-  if(!isXmas()){if(scene.place!=='out')scene.setPlace('out');return}
-  if(!ls.get('asp_xmas_'+me)){if(!ctx)playCine();return}
-  if(scene.place!=='in')scene.setPlace('in');
+  if(isXmas()&&!ls.get('asp_xmas_'+me)){if(!ctx)playCine();return}
+  const want=placeFor();if(scene.place!==want)scene.setPlace(want);
 }
 function playCine(){
   if(cineOn)return;cineOn=true;
@@ -486,13 +486,99 @@ function playCine(){
   let cs=null;
   const done=()=>{ls.set('asp_xmas_'+me,'1');box.className='out';FX.confetti&&FX.confetti(120,.5,.3);
     setTimeout(()=>{cs&&cs.destroy();box.hidden=true;box.className='';document.body.style.overflow='';cineOn=false;
-      if(scene){scene.setPlace('in');scene.pause(tab!=='inicio')}toast('🎄 ¡Feliz Nochebuena! Ahora estamos todos adentro de la casa','good',5000)},1200)};
+      if(scene){scene.setPlace(placeFor());scene.pause(tab!=='inicio')}toast('🎄 ¡Feliz Nochebuena! Ahora estamos todos adentro de la casa','good',5000)},1200)};
   cs=Scene.create(cv,{getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),meId:me,
     cine:{meName:myP().name,onCap:(a,b)=>{if(a!==capEl.textContent){capEl.textContent=a;capEl.classList.remove('pop');void capEl.offsetWidth;capEl.classList.add('pop')}subEl.textContent=b},onDone:done}});
 }
 ['pointerdown','click','keydown','touchmove','wheel'].forEach(ev=>$('cine').addEventListener(ev,e=>{e.preventDefault();e.stopPropagation()},{passive:false}));
 $('simXmas').onclick=()=>{ls.set('asp_simxmas','1');ls.del('asp_xmas_'+me);go('inicio');setTimeout(checkXmas,300)};
-$('simOut').onclick=()=>{ls.del('asp_simxmas');ls.del('asp_xmas_'+me);if(Date.now()<XMAS_AT&&scene)scene.setPlace('out');toast('De vuelta afuera ❄️')};
+$('simOut').onclick=()=>{ls.del('asp_simxmas');ls.del('asp_xmas_'+me);if(scene)scene.setPlace(placeFor());toast('De vuelta afuera ❄️')};
+
+
+// ================= en vivo: moverse y jugar juntos =================
+let world='plaza',peers={},homeList=[],placingId=null,lastMe={};
+const placeFor=()=>world==='home'?'home':(isXmas()&&ls.get('asp_xmas_'+me)?'in':'out');
+const snowKey=()=>'asp_snow_'+me+'_'+clToday();
+let mySnow=0;
+function startLive(){
+  mySnow=+(ls.get(snowKey())||0);
+  Live.start({me,onMsg:onLive});
+  Live.send({t:'hb',w:world,snow:mySnow});
+  setInterval(()=>{if(!scene||document.hidden)return;Live.send({t:'hb',w:world,snow:mySnow,...lastMe});prunePeers();renderLiveBar()},2000);
+  renderLiveBar();
+}
+function onMeMove(x,y,f){lastMe={x,y,f};Live.send({t:'pos',w:world,x,y,f})}
+function onLive(m){
+  if(!D||!D.players.some(p=>p.id===m.id))return;
+  const prev=peers[m.id],fresh=!prev;
+  peers[m.id]={seen:Date.now(),w:m.w||(prev&&prev.w)||'plaza',snow:m.snow!=null?m.snow:(prev&&prev.snow)||0};
+  if(fresh&&m.t!=='bye'){renderLiveBar();toast('🟢 '+P(m.id).name+' está conectad'+(['javiera','marion'].includes(m.id)?'a':'o')+' ahora','',2600);Live.send({t:'hb',w:world,snow:mySnow,...lastMe})}
+  const here=m.w===world;
+  switch(m.t){
+    case 'hb':case 'pos':if(m.x!=null)scene&&scene.netPos(m.id,m.x,m.y,m.f,here);else if(!here)scene&&scene.netPos(m.id,0,0,0,false);break;
+    case 'act':if(here&&scene)scene.netAct(m.id,m.a,m.to);if(m.a==='hug'&&m.to===me)toast('🤗 '+P(m.id).name+' te dio un abrazo','good');break;
+    case 'snow':if(here&&scene)scene.netAct(m.id,'snow',m.to);if(m.to===me)toast('❄️ ¡'+P(m.id).name+' te lanzó una bola de nieve!','',2200);break;
+    case 'say':if(here&&scene)scene.say(m.id,m.text,3.4);break;
+    case 'pet':if(here&&scene)scene.petPoke(m.pet);break;
+    case 'home':loadHome();break;
+    case 'bye':delete peers[m.id];scene&&scene.netOff(m.id);renderLiveBar();break;
+  }
+}
+function prunePeers(){for(const id in peers)if(Date.now()-peers[id].seen>7000){scene&&scene.netOff(id);delete peers[id]}}
+window.addEventListener('pagehide',()=>{try{Live.send({t:'bye'})}catch(e){}});
+function renderLiveBar(){
+  if(!$('liveBar'))return;const on=Object.keys(peers);
+  const where=id=>peers[id].w===world?'':peers[id].w==='home'?' (en la casa)':' (en la plaza)';
+  const sc=[[me,mySnow],...on.map(id=>[id,peers[id].snow||0])].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  $('liveBar').innerHTML=`<span class="chip"><i class="dot"></i>${on.length?'En línea: Tú, '+on.map(id=>esc(P(id).name)+where(id)).join(', '):'Ahora estás solo/a en línea'}</span>${sc.length?`<span class="chip">❄️ Bolas de hoy: ${sc.map(([id,n])=>(id===me?'Tú':esc(P(id).name))+' '+n).join(' · ')}</span>`:''}`;
+}
+// controles tipo consola
+(()=>{const dirs={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]},held=new Set();
+  const upd=()=>{let x=0,y=0;held.forEach(d=>{x+=dirs[d][0];y+=dirs[d][1]});scene&&scene.joy(x,y)};
+  $('pad').querySelectorAll('button').forEach(b=>{const d=b.dataset.d;
+    b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}held.add(d);b.classList.add('on');upd()});
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>{held.delete(d);b.classList.remove('on');upd()}));
+    b.addEventListener('contextmenu',e=>e.preventDefault())});
+  const K={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r'};
+  addEventListener('keydown',e=>{if(tab!=='inicio'||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;if(K[e.key]){e.preventDefault();held.add(K[e.key]);upd()}else if(e.key===' '){e.preventDefault();$('bSnow').click()}});
+  addEventListener('keyup',e=>{if(K[e.key]){held.delete(K[e.key]);upd()}});
+})();
+$('bSnow').onclick=()=>{if(!scene)return;const to=scene.act('snow');if(to){mySnow++;ls.set(snowKey(),mySnow);Live.send({t:'snow',w:world,to,snow:mySnow});renderLiveBar()}else toast('No hay nadie a quien lanzarle ❄️')};
+$('bJump').onclick=()=>{if(!scene)return;scene.act('jump');Live.send({t:'act',w:world,a:'jump'})};
+$('bEmote').onclick=()=>{$('emotes').hidden=!$('emotes').hidden};
+$('emotes').onclick=e=>{const b=e.target.closest('button');if(!b||!scene)return;const a=b.dataset.a;$('emotes').hidden=true;const to=scene.act(a);Live.send({t:'act',w:world,a,to});if(a==='hug'&&!to)toast('Acércate a alguien para abrazarlo 🤗')};
+$('bChat').onclick=()=>{$('chatBar').hidden=!$('chatBar').hidden;if(!$('chatBar').hidden)$('chatIn').focus()};
+$('chatBar').onsubmit=e=>{e.preventDefault();const t=$('chatIn').value.trim().slice(0,40);if(!t||!scene)return;scene.say(me,t,3.4);Live.send({t:'say',w:world,text:t});$('chatIn').value='';$('chatBar').hidden=true};
+$('bPad').onclick=()=>{$('ctrl').classList.toggle('off');ls.set('asp_pad',$('ctrl').classList.contains('off')?'0':'1')};
+// cambiar de mundo: plaza <-> casa y patio
+function setWorld(w){if(w===world||!scene||cineOn)return;const cv=$('scene'),fwd=w==='home';
+  scene.cancelPlacing();placingId=null;$('emotes').hidden=true;cv.classList.add(fwd?'slideOut':'slideOutR');FX.S.tab&&FX.S.tab();
+  setTimeout(()=>{world=w;scene.setPlace(placeFor());for(const id in peers)if(peers[id].w!==world)scene.netPos(id,0,0,0,false);
+    cv.classList.remove('slideOut','slideOutR');cv.classList.add(fwd?'slideIn':'slideInL');setTimeout(()=>cv.classList.remove('slideIn','slideInL'),420);
+    renderWorld();if(world==='home')loadHome();lastMe={};Live.send({t:'hb',w:world,snow:mySnow});renderLiveBar()},320)}
+function renderWorld(){$('worldBtn').innerHTML=world==='home'?'<b>←</b> <span>Volver a la plaza</span>':'<span>¡Desliza hacia la derecha! Casa y patio</span> <b>→</b>';$('homeInv').hidden=world!=='home';$('hello').hidden=world==='home';resetInvHelp();renderInv()}
+$('worldBtn').onclick=()=>setWorld(world==='home'?'plaza':'home');
+(()=>{let sx=0,sy=0,st=0;const cv=$('scene');
+  cv.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now()},{passive:true});
+  cv.addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Date.now()-st<600&&Math.abs(dx)>70&&Math.abs(dy)<45){if(dx>0&&world==='plaza')setWorld('home');else if(dx<0&&world==='home')setWorld('plaza')}},{passive:true});
+})();
+// casa y patio: objetos para decorar
+async function loadHome(){try{homeList=await Backend.loadHome()}catch(e){homeList=[]}scene&&scene.setHome(homeList);renderInv()}
+function resetInvHelp(){$('invHelp').textContent='Toca un objeto y después toca el lugar de la casa o del patio donde quieres ponerlo. Los cuadros van en la pared de la casa.';$('placeCancel').hidden=true}
+function renderInv(){if(world!=='home'||!window.HOME)return;const mine=HOME.OWN(me);
+  $('invGrid').innerHTML=mine.map(id=>{const pl=homeList.some(h=>h.owner===me&&h.item===id);return`<button class="inv${pl?' placed':''}${placingId===id?' sel':''}" data-i="${id}"><canvas width="44" height="44"></canvas>${esc(HOME.I[id].n)}<small>${pl?'✓ Puesto':HOME.I[id].l==='wall'?'Para la pared':'Para el piso'}</small></button>`}).join('');
+  $('invGrid').querySelectorAll('canvas').forEach((cv,i)=>HOME.icon(cv,mine[i]))}
+$('invGrid').onclick=e=>{const b=e.target.closest('.inv');if(b)startPlace(b.dataset.i)};
+function startPlace(id){if(!scene)return;placingId=id;renderInv();$('placeCancel').hidden=false;
+  $('invHelp').textContent='👉 Ahora toca la escena donde quieres poner: '+HOME.I[id].n+(HOME.I[id].l==='wall'?' (va en la pared de la casa)':'');
+  $('scene').scrollIntoView({behavior:'smooth',block:'center'});
+  scene.startPlacing(id,async(x,y)=>{placingId=null;try{await Backend.placeHome({item:id,x:Math.round(x),y:Math.round(y)});FX.S.coin&&FX.S.coin();FX.confetti&&FX.confetti(30,.5,.3);Live.send({t:'home'});await loadHome()}catch(er){toast(er.message,'bad')}resetInvHelp();renderInv()})}
+$('placeCancel').onclick=()=>{scene&&scene.cancelPlacing();placingId=null;resetInvHelp();renderInv()};
+async function itemTap(it){const d=HOME.I[it.item];if(!d)return;
+  if(it.owner!==me){toast(`${d.n} · lo puso ${P(it.owner).name}`);return}
+  const i=await modal(d.n,'<p class="muted">¿Qué quieres hacer con este objeto?</p>',[['Moverlo',''],['Guardarlo','ghost'],['Nada','ghost']]);
+  if(i===0)startPlace(it.item);
+  else if(i===1){try{await Backend.removeHome(it.item);Live.send({t:'home'});await loadHome();toast('Guardado en tus cosas')}catch(er){toast(er.message,'bad')}}}
 
 // ================= recordatorio del easter egg =================
 let lastRemind=Date.now();

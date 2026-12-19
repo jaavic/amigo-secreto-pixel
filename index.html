@@ -78,6 +78,20 @@
         <canvas id="scene" class="scene" aria-label="Plaza navideña con los cuatro personajes"></canvas>
         <div class="hello" id="hello">¡Hola!</div>
         <div class="sign"><b id="xmasDays">0</b><span id="xmasTxt">días para Navidad</span></div>
+        <button class="worldBtn" id="worldBtn" type="button"><span>Desliza</span> <b>→</b></button>
+        <div class="ctrl" id="ctrl">
+          <div class="pad" id="pad"><button data-d="u" aria-label="Arriba">▲</button><button data-d="l" aria-label="Izquierda">◀</button><button data-d="r" aria-label="Derecha">▶</button><button data-d="d" aria-label="Abajo">▼</button></div>
+          <div class="abtn"><button id="bSnow" aria-label="Lanzar bola de nieve">❄️<small>A</small></button><button id="bJump" aria-label="Saltar">⤴<small>B</small></button></div>
+        </div>
+        <div class="stools"><button id="bEmote" aria-label="Gestos">😀</button><button id="bChat" aria-label="Escribir mensaje">💬</button><button id="bPad" aria-label="Mostrar u ocultar controles">🎮</button></div>
+        <div class="emotes" id="emotes" hidden><button data-a="wave">👋 Saludar</button><button data-a="hug">🤗 Abrazar</button><button data-a="dance">💃 Bailar</button><button data-a="jump">🎉 Saltar</button></div>
+      </div>
+      <form class="chatbar" id="chatBar" hidden><input id="chatIn" maxlength="40" placeholder="Escribe algo para que todos lo vean…" aria-label="Mensaje" autocomplete="off"><button class="btn sm" type="submit">Decir</button></form>
+      <div class="livebar" id="liveBar"></div>
+      <div class="card homeinv" id="homeInv" hidden>
+        <div class="cardhead"><h3>🏡 Tus cosas para decorar</h3><button class="btn ghost sm" id="placeCancel" hidden>Cancelar</button></div>
+        <p class="muted sm" id="invHelp">Toca un objeto y después toca el lugar de la casa o del patio donde quieres ponerlo. Los cuadros van en la pared de la casa.</p>
+        <div class="invgrid" id="invGrid"></div>
       </div>
       <div class="notice" id="notice" hidden></div>
       <div class="card next">
@@ -232,7 +246,9 @@
 <script src="js/carols.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/backend.js"></script>
+<script src="js/home.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/live.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
