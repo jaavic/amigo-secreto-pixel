@@ -137,7 +137,7 @@ function freshStart(){
   ls.set('asp_season',season);
 }
 function debounce(f,ms){let t;return()=>{clearTimeout(t);t=setTimeout(f,ms)}}
-const authMsg=m=>/invalid login/i.test(m)?'Correo o contraseña incorrectos. Si es tu primera vez, pide la invitación aquí abajo 👇':/not confirmed/i.test(m)?'Primero abre la invitación que te llegó al correo.':/rate|seconds|security purposes/i.test(m)?'Espera un poquito antes de pedir otra invitación (unos minutos).':/at least|characters|weak/i.test(m)?'La contraseña debe tener al menos 6 caracteres.':/same/i.test(m)?'Esa ya es tu contraseña actual. Elige otra o entra con ella.':m;
+const authMsg=m=>/invalid login/i.test(m)?'Correo o contraseña incorrectos. Si es tu primera vez, pide la invitación aquí abajo 👇':/not confirmed/i.test(m)?'Primero abre la invitación que te llegó al correo.':/rate limit/i.test(m)?'⏳ El sistema de correos llegó a su límite por ahora (envía solo 2 invitaciones por hora entre todos). Inténtalo de nuevo en un rato, sin apretar varias veces.':/seconds|security purposes/i.test(m)?'Espera unos segundos antes de pedir otra invitación.':/at least|characters|weak/i.test(m)?'La contraseña debe tener al menos 6 caracteres.':/same/i.test(m)?'Esa ya es tu contraseña actual. Elige otra o entra con ella.':m;
 const validMail=em=>/^\S+@\S+\.\S+$/.test(em);
 $('loginForm').onsubmit=async e=>{e.preventDefault();const em=$('email').value.trim(),pw=$('pass').value;if(!validMail(em)){$('loginErr').textContent='Escribe un correo válido';return}
   $('loginBtn').disabled=true;$('loginErr').textContent='';try{await Backend.signIn(em,pw);await start()}catch(er){$('loginErr').textContent=authMsg(er.message)}finally{$('loginBtn').disabled=false}};
