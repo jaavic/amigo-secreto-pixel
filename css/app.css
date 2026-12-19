@@ -386,3 +386,8 @@ body.fsOn{overflow:hidden}
 .note{background:#fff8e6;border:2px dashed #e0c070;border-radius:12px;padding:8px 10px;margin:6px 0;font-size:14px}
 .note small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
 .note.mine{background:#f2f6fc;border-color:#b8c8e8}
+
+.invgrid.newitems{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px;max-height:42vh;overflow:auto;margin-top:8px;padding:2px}
+.newitems .inv{padding:5px 3px;font-size:10px}
+#santaTh{width:72px;height:52px;border-radius:10px;image-rendering:pixelated;flex:none}
+.santa .btn{width:100%;margin-top:6px}

@@ -14,7 +14,7 @@ create policy bonus_read on public.bonus_points for select to authenticated usin
 revoke insert,update,delete on public.bonus_points from anon,authenticated;
 grant select on public.bonus_points to authenticated;
 
-create or replace function public.award_bonus(p_kind text, p_ref text default null) returns int
+create or replace function public.award_bonus(p_kind text, p_ref text default null, p_pts int default null) returns int
 language plpgsql security definer set search_path = public as $$
 declare pid text := me_id(); d date := cl_today(); n int; pts int := 0; per_day int; uniq boolean := false; s int := 0; dd date;
   adv_days date[] := array['2026-12-19','2026-12-20','2026-12-21','2026-12-22','2026-12-23','2026-12-24']::date[];
@@ -23,6 +23,7 @@ begin
   if pid is null then raise exception 'No autorizado'; end if;
   if not contest_open() then return 0; end if;
   case p_kind
+    when 'santa' then pts:=greatest(0,least(20,coalesce(p_pts,0))); per_day:=3;
     when 'visita' then pts:=5; per_day:=1;
     when 'racha' then per_day:=1;
     when 'adviento' then per_day:=1;
@@ -35,8 +36,11 @@ begin
     else return 0;
   end case;
   if uniq and exists(select 1 from bonus_points where player_id=pid and kind=p_kind and ref=p_ref) then return 0; end if;
-  select count(*) into n from bonus_points where player_id=pid and kind=p_kind and day=d;
-  if n>=per_day then return 0; end if;
+  select count(*) into n from bonus_points where player_id=pid and kind=p_kind and day=d and pts>0;
+  if n>=per_day then
+    if p_kind='santa' then insert into bonus_points(player_id,day,kind,ref,pts) values(pid,d,p_kind,p_ref,0); end if; -- se guarda el récord igual
+    return 0;
+  end if;
   if p_kind='adviento' then
     if p_ref is null or p_ref::date<>d or not (d = any(adv_days)) then return 0; end if;
     pts := adv_pts[array_position(adv_days,d)];
@@ -69,7 +73,7 @@ begin
   select receiver into rcv from assignments where giver=pid;
   if rcv is null then raise exception 'Todavía no se hace el sorteo'; end if;
   insert into secret_notes(from_player,to_player,text) values(pid,rcv,left(trim(p_text),140));
-  return award_bonus('buzon',null);
+  return award_bonus('buzon',null,null);
 end $$;
 
 -- quien recibe no ve quién escribió
@@ -77,5 +81,5 @@ create or replace function public.my_notes() returns table(id bigint, text text,
 language sql security definer set search_path = public stable as $$
   select n.id,n.text,n.created_at,(n.from_player=me_id()) from secret_notes n where n.to_player=me_id() or n.from_player=me_id() order by n.created_at
 $$;
-revoke execute on function public.award_bonus(text,text), public.send_note(text), public.my_notes() from public, anon;
-grant execute on function public.award_bonus(text,text), public.send_note(text), public.my_notes() to authenticated;
+revoke execute on function public.award_bonus(text,text,int), public.send_note(text), public.my_notes() from public, anon;
+grant execute on function public.award_bonus(text,text,int), public.send_note(text), public.my_notes() to authenticated;

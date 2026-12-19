@@ -8,7 +8,7 @@ const SETTINGS_DEFAULT={goal:40000,split:60,end_at:'2026-12-24T20:00:00-03:00',r
 const CATALOG_IDS=['gorro_santa','cuernos_reno','gorro_duende','gorro_lana','corona_acebo','orejeras','estrella','gorro_jengibre','nariz_reno','lentes_estrella','barba_santa','gafas_nieve','mejillas','bufanda_roja','bufanda_verde','bufanda_rayas','collar_luces','sueter_rojo','sueter_arbol','chaqueta_duende','traje_santa','chaleco_jengibre','sueter_reno','baston','taza','campana','regalito','farol'];
 const clToday=()=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}catch(e){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}};
 // puntos extra (plaza, casa, calendario, buzón): puntos y máximo por día de cada actividad
-const BONUS={visita:{pts:5,day:1},racha:{day:1},adviento:{day:1},decorar:{pts:3,day:5,uniq:1},adorno:{pts:4,day:3,uniq:1},bola:{pts:1,day:8},abrazo:{pts:3,day:2},juntos:{pts:5,day:1},buzon:{pts:5,day:1}};
+const BONUS={santa:{max:20,day:3},visita:{pts:5,day:1},racha:{day:1},adviento:{day:1},decorar:{pts:3,day:5,uniq:1},adorno:{pts:4,day:3,uniq:1},bola:{pts:1,day:8},abrazo:{pts:3,day:2},juntos:{pts:5,day:1},buzon:{pts:5,day:1}};
 const ADV_DAYS=['2026-12-19','2026-12-20','2026-12-21','2026-12-22','2026-12-23','2026-12-24'],ADV_PTS=[15,20,15,25,20,30];
 
 const Backend=(()=>{
@@ -68,7 +68,7 @@ function Supa(cfg){
     async saveLook(l){err(await sb.rpc('save_look',{p_look:l}))},
     async setMotto(m){err(await sb.rpc('set_motto',{p_motto:m}))},
     client:()=>sb,
-    async awardBonus(kind,ref){return err(await sb.rpc('award_bonus',{p_kind:kind,p_ref:ref||null}))||0},
+    async awardBonus(kind,ref,pts){return err(await sb.rpc('award_bonus',{p_kind:kind,p_ref:ref||null,p_pts:pts??null}))||0},
     async sendNote(text){return err(await sb.rpc('send_note',{p_text:text}))||0},
     async loadHome(){return err(await sb.from('home_items').select('uid,owner,item,x,y,flip'))||[]},
     async placeHome(it){err(await sb.rpc('place_home_item',{p_item:it.item,p_x:it.x,p_y:it.y,p_flip:!!it.flip}))},
@@ -103,10 +103,10 @@ function Demo(){
     async demoLogin(p){me=p;try{sessionStorage.setItem('asp2_demo_me',p);localStorage.setItem('asp2_demo_me',p)}catch(e){}},
     async logout(){me=null;try{sessionStorage.removeItem('asp2_demo_me');localStorage.removeItem('asp2_demo_me')}catch(e){}},
     client:()=>null,
-    async awardBonus(kind,ref){need();if(!open())return 0;const R=BONUS[kind];if(!R)return 0;const d=clToday();db.bonus=db.bonus||[];
+    async awardBonus(kind,ref,ask){need();if(!open())return 0;const R=BONUS[kind];if(!R)return 0;const d=clToday();db.bonus=db.bonus||[];
       const mine=db.bonus.filter(b=>b.player_id===me&&b.kind===kind);
-      if(R.uniq&&mine.some(b=>b.ref===ref))return 0;if(mine.filter(b=>b.day===d).length>=R.day)return 0;
-      let pts=R.pts||0;
+      if(R.uniq&&mine.some(b=>b.ref===ref))return 0;if(mine.filter(b=>b.day===d&&b.pts>0).length>=R.day){if(kind==='santa'){db.bonus.push({player_id:me,day:d,kind,ref:ref||null,pts:0,created_at:new Date().toISOString()});save()}return 0}
+      let pts=R.pts||0;if(R.max)pts=Math.max(0,Math.min(R.max,Math.round(+ask||0)));
       if(kind==='adviento'){const i=ADV_DAYS.indexOf(d);if(i<0||ref!==d)return 0;pts=ADV_PTS[i]}
       if(kind==='racha'){const days=new Set(db.bonus.filter(b=>b.player_id===me&&b.kind==='visita').map(b=>b.day));let s=0;const t=new Date(d+'T12:00:00Z');while(days.has(t.toISOString().slice(0,10))){s++;t.setUTCDate(t.getUTCDate()-1)}pts=Math.min(10,2*(s-1));if(pts<=0)return 0}
       db.bonus.push({player_id:me,day:d,kind,ref:ref||null,pts,created_at:new Date().toISOString()});save();return pts},
