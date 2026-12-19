@@ -7,6 +7,9 @@ const PLAYERS_DEFAULT=[
 const SETTINGS_DEFAULT={goal:40000,split:60,end_at:'2026-12-24T20:00:00-03:00',refs:{ninfas:500,piloto:320,mama:330,vicente:420},prize1:'',prize2:'',drawn_at:null};
 const CATALOG_IDS=['gorro_santa','cuernos_reno','gorro_duende','gorro_lana','corona_acebo','orejeras','estrella','gorro_jengibre','nariz_reno','lentes_estrella','barba_santa','gafas_nieve','mejillas','bufanda_roja','bufanda_verde','bufanda_rayas','collar_luces','sueter_rojo','sueter_arbol','chaqueta_duende','traje_santa','chaleco_jengibre','sueter_reno','baston','taza','campana','regalito','farol'];
 const clToday=()=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}catch(e){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}};
+// puntos extra (plaza, casa, calendario, buzón): puntos y máximo por día de cada actividad
+const BONUS={visita:{pts:5,day:1},racha:{day:1},adviento:{day:1},decorar:{pts:3,day:5,uniq:1},adorno:{pts:4,day:3,uniq:1},bola:{pts:1,day:8},abrazo:{pts:3,day:2},juntos:{pts:5,day:1},buzon:{pts:5,day:1}};
+const ADV_DAYS=['2026-12-19','2026-12-20','2026-12-21','2026-12-22','2026-12-23','2026-12-24'],ADV_PTS=[15,20,15,25,20,30];
 
 const Backend=(()=>{
   const cfg=window.ASP_CONFIG||{};
@@ -37,12 +40,12 @@ function Supa(cfg){
     onAuth(cb){sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')cb(ev)})},
     async load(){
       const q=t=>sb.from(t).select('*');
-      const [players,settings,runs,retos,quiz,challenges,scores,wishes,fund,assignments,guesses,items,looks,eggRank,eggReports]=await Promise.all([
+      const [players,settings,runs,retos,quiz,challenges,scores,wishes,fund,assignments,guesses,items,looks,eggRank,eggReports,bonus,notes]=await Promise.all([
         sb.from('players').select('id,name,game,color,is_admin,motto'),q('settings').eq('id',1).maybeSingle(),
         sb.from('runs').select('id,player_id,game,score,pts,day,created_at').order('created_at',{ascending:false}).limit(3000),
         q('retos_done'),q('quiz_answers'),q('challenges').order('created_at',{ascending:false}),q('challenge_scores'),q('wishes').order('created_at'),q('fund'),
-        sb.from('assignments').select('giver,receiver'),q('guesses'),sb.from('items').select('id,owner,item,source,opened,created_at').order('created_at'),q('looks'),sb.rpc('egg_ranking'),q('egg_reports')]);
-      return{players:err(players),settings:{...SETTINGS_DEFAULT,...(err(settings)||{})},runs:err(runs),retos:err(retos),quiz:err(quiz),challenges:err(challenges),scores:err(scores),wishes:err(wishes),fund:err(fund),assignments:err(assignments),guesses:err(guesses),items:err(items),looks:err(looks),eggRank:err(eggRank)||[],eggReports:err(eggReports)||[]};
+        sb.from('assignments').select('giver,receiver'),q('guesses'),sb.from('items').select('id,owner,item,source,opened,created_at').order('created_at'),q('looks'),sb.rpc('egg_ranking'),q('egg_reports'),q('bonus_points'),sb.rpc('my_notes')]);
+      return{players:err(players),settings:{...SETTINGS_DEFAULT,...(err(settings)||{})},runs:err(runs),retos:err(retos),quiz:err(quiz),challenges:err(challenges),scores:err(scores),wishes:err(wishes),fund:err(fund),assignments:err(assignments),guesses:err(guesses),items:err(items),looks:err(looks),eggRank:err(eggRank)||[],eggReports:err(eggReports)||[],bonus:bonus.error?[]:bonus.data,notes:notes.error?[]:notes.data};
     },
     async submitRun(score,data,retos){return err(await sb.rpc('submit_run',{p_score:Math.round(score),p_data:data,p_retos:retos}))},
     async answerQuiz(choice,ok){err(await sb.rpc('answer_quiz',{p_choice:choice,p_ok:ok}))},
@@ -65,6 +68,8 @@ function Supa(cfg){
     async saveLook(l){err(await sb.rpc('save_look',{p_look:l}))},
     async setMotto(m){err(await sb.rpc('set_motto',{p_motto:m}))},
     client:()=>sb,
+    async awardBonus(kind,ref){return err(await sb.rpc('award_bonus',{p_kind:kind,p_ref:ref||null}))||0},
+    async sendNote(text){return err(await sb.rpc('send_note',{p_text:text}))||0},
     async loadHome(){return err(await sb.from('home_items').select('uid,owner,item,x,y,flip'))||[]},
     async placeHome(it){err(await sb.rpc('place_home_item',{p_item:it.item,p_x:it.x,p_y:it.y,p_flip:!!it.flip}))},
     async removeHome(item){err(await sb.rpc('remove_home_item',{p_item:item}))},
@@ -75,7 +80,7 @@ function Supa(cfg){
 // ------------------------------------------------------------------
 function Demo(){
   const KEY='asp2_demo';
-  const blank=()=>({settings:{...SETTINGS_DEFAULT},runs:[],retos:[],quiz:[],challenges:[],scores:[],wishes:[],fund:[],assignments:[],guesses:[],items:[],looks:[],eggs:[],seq:1});
+  const blank=()=>({settings:{...SETTINGS_DEFAULT},runs:[],retos:[],quiz:[],challenges:[],scores:[],wishes:[],fund:[],assignments:[],guesses:[],items:[],looks:[],eggs:[],bonus:[],notes:[],seq:1});
   let db;try{db=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
   if(!db||!db.items)db=blank();if(!db.eggs)db.eggs=[];
   let me=null;try{me=sessionStorage.getItem('asp2_demo_me')}catch(e){}
@@ -98,6 +103,15 @@ function Demo(){
     async demoLogin(p){me=p;try{sessionStorage.setItem('asp2_demo_me',p);localStorage.setItem('asp2_demo_me',p)}catch(e){}},
     async logout(){me=null;try{sessionStorage.removeItem('asp2_demo_me');localStorage.removeItem('asp2_demo_me')}catch(e){}},
     client:()=>null,
+    async awardBonus(kind,ref){need();if(!open())return 0;const R=BONUS[kind];if(!R)return 0;const d=clToday();db.bonus=db.bonus||[];
+      const mine=db.bonus.filter(b=>b.player_id===me&&b.kind===kind);
+      if(R.uniq&&mine.some(b=>b.ref===ref))return 0;if(mine.filter(b=>b.day===d).length>=R.day)return 0;
+      let pts=R.pts||0;
+      if(kind==='adviento'){const i=ADV_DAYS.indexOf(d);if(i<0||ref!==d)return 0;pts=ADV_PTS[i]}
+      if(kind==='racha'){const days=new Set(db.bonus.filter(b=>b.player_id===me&&b.kind==='visita').map(b=>b.day));let s=0;const t=new Date(d+'T12:00:00Z');while(days.has(t.toISOString().slice(0,10))){s++;t.setUTCDate(t.getUTCDate()-1)}pts=Math.min(10,2*(s-1));if(pts<=0)return 0}
+      db.bonus.push({player_id:me,day:d,kind,ref:ref||null,pts,created_at:new Date().toISOString()});save();return pts},
+    async sendNote(text){need();const a=db.assignments.find(x=>x.giver===me);if(!a)throw new Error('Todavía no se hace el sorteo');text=String(text||'').trim().slice(0,140);if(!text)throw new Error('Escribe algo');
+      db.notes=db.notes||[];db.notes.push({id:db.seq++,from:me,to:a.receiver,text,created_at:new Date().toISOString()});save();return this.awardBonus('buzon')},
     async loadHome(){try{return JSON.parse(localStorage.getItem('asp_home_demo')||'[]')}catch(e){return[]}},
     async placeHome(it){need();const l=await this.loadHome();const uid=(it.item==='punta'?'todos':me)+':'+it.item;const i=l.findIndex(q=>q.uid===uid);const row={uid,owner:me,item:it.item,x:it.x,y:it.y,flip:!!it.flip};if(i>=0)l[i]=row;else l.push(row);localStorage.setItem('asp_home_demo',JSON.stringify(l))},
     async removeHome(item){need();const l=(await this.loadHome()).filter(q=>q.uid!==(item==='punta'?'todos':me)+':'+item);localStorage.setItem('asp_home_demo',JSON.stringify(l))},
@@ -107,7 +121,7 @@ function Demo(){
       const op=open();
       return JSON.parse(JSON.stringify({players:PLAYERS_DEFAULT.map(p=>({...p,motto:(db.mottos||{})[p.id]||null})),settings:db.settings,runs:db.runs.slice().reverse(),retos:db.retos,quiz:db.quiz,challenges:db.challenges.slice().reverse(),scores:vis,wishes:db.wishes,fund:db.fund,
         assignments:db.assignments.filter(a=>a.giver===me||!op),guesses:db.guesses.filter(g=>g.player_id===me||!op),items:db.items.filter(i=>i.owner===me).map(({earned_by,...r})=>r),looks:db.looks,
-        eggRank:db.eggs.map(({answer,...r})=>r).sort((a,b)=>a.created_at<b.created_at?-1:1),eggReports:db.eggs.filter(e=>e.player_id===me||me==='javiera')}));
+        eggRank:db.eggs.map(({answer,...r})=>r).sort((a,b)=>a.created_at<b.created_at?-1:1),eggReports:db.eggs.filter(e=>e.player_id===me||me==='javiera'),bonus:db.bonus||[],notes:(db.notes||[]).filter(n=>n.to===me||n.from===me).map(n=>({id:n.id,text:n.text,created_at:n.created_at,mine:n.from===me}))}));
     },
     async submitRun(score,data,retos){need();if(!open())throw new Error('El concurso ya cerró');const g=game(me),ref=db.settings.refs[g]||400,pts=Math.min(200,Math.round(100*score/ref)),d=clToday();
       db.runs.push({id:nid(),player_id:me,game:g,score:Math.round(score),pts,day:d,created_at:now()});

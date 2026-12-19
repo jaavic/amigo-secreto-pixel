@@ -119,6 +119,11 @@
     m_luces:X('Luces cálidas','marion',T.lights('warm')),m_oso:X('Oso de peluche rosado','marion',T.teddy('#f0a0c0')),m_angel:X('Angelito dorado','marion',T.angel('#f2c14a')),
   };
   Object.entries(XMAS).forEach(([k,v])=>{v.cat='xmas';I[k]=v});
+  // regalos del Calendario de Adviento (para todos, se ganan abriendo la puertita de cada día)
+  const ADV={'2026-12-19':X('Trineo dorado','*',T.sled('#f2c14a')),'2026-12-20':X('Regalos dorados','*',T.gifts('#f2c14a','#d8d8e8','#d23a3a')),
+    '2026-12-21':X('Reno de nariz dorada','*',T.reindeer('#ffd23a')),'2026-12-22':X('Farol mágico','*',T.lantern('#8a50d0')),
+    '2026-12-23':X('Estrella fugaz','*',T.star('#fff0a0')),'2026-12-24':X('Cascanueces dorado','*',T.soldier('#f2c14a'))};
+  Object.entries(ADV).forEach(([d,v])=>{v.cat='xmas';v.adv=d;I['adv_'+d.slice(8)]=v});
   // ---------- adornos para el gran árbol del patio ----------
   const ball=(a,b)=>({w:5,h:6,r:[[2,0,1,1,'#c8a050'],[1,1,3,1,a],[0,2,5,3,a],[1,5,3,1,a],[1,2,1,1,b||'#ffffff']]});
   const O=(n,o,t)=>({n,o,l:'orn',cat:'orn',...t});
@@ -142,7 +147,13 @@
   // árbol grande del patio
   const TREE={x:150,top:14,base:110};
   const treeHalf=y=>2+(y-TREE.top)/(TREE.base-TREE.top)*28;
-  const OWN=(o,cat)=>Object.entries(I).filter(([k,v])=>(v.o===o||v.o==='*')&&(!cat||v.cat===cat)).map(([k])=>k);
+  const OWN=(o,cat)=>Object.entries(I).filter(([k,v])=>(v.o===o||v.o==='*')&&!v.adv&&(!cat||v.cat===cat)).map(([k])=>k);
+  // cosas que llegan día a día: 10 el primer día y 5 más cada día (mezclando Navidad, adornos y cosas propias)
+  const START='2026-12-19';
+  function order(o){const a=OWN(o,'xmas'),b=OWN(o,'orn'),m=OWN(o,'mine'),out=[];const L=[a,b,m,a];let i=0;while(a.length||b.length||m.length){const q=L[i%4];if(q.length)out.push(q.shift());i++}return out}
+  function dayIdx(day){return Math.max(0,Math.round((Date.parse(day+'T12:00:00Z')-Date.parse(START+'T12:00:00Z'))/864e5))}
+  function unlocked(o,day,advDays){const ord=order(o),n=Math.min(ord.length,10+5*dayIdx(day));const s=new Set(ord.slice(0,n));(advDays||[]).forEach(d=>{const k='adv_'+d.slice(8);if(I[k])s.add(k)});return s}
+  function nextCount(o,day){const ord=order(o),n=10+5*dayIdx(day);return Math.max(0,Math.min(5,ord.length-n))}
   function draw(g,id,x,y,T,flip,alpha){
     const it=I[id];if(!it)return;const L=Math.round(x-it.w/2),Tp=Math.round(y-it.h);
     g.save();if(alpha!=null)g.globalAlpha=alpha;
@@ -190,5 +201,5 @@
   }
   function clampOrn(id,x,y){const it=I[id];if(id==='punta')return{x:TREE.x,y:TREE.top+4};
     y=Math.max(TREE.top+10,Math.min(TREE.base,y));const yc=y-it.h/2,hw=treeHalf(yc)-it.w/2-1;return{x:Math.max(TREE.x-hw,Math.min(TREE.x+hw,x)),y}}
-  window.HOME={I,OWN,draw,icon,bg,clampOrn,TREE,WALL:{x0:4,x1:92,y0:14,y1:84}};
+  window.HOME={I,OWN,draw,icon,bg,clampOrn,TREE,unlocked,nextCount,order,WALL:{x0:4,x1:92,y0:14,y1:84}};
 })();

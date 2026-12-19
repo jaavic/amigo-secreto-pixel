@@ -370,3 +370,19 @@ body.fsOn{overflow:hidden}
 .invseg{margin:4px 0 8px}
 .treeprog{font:800 13px var(--b);color:var(--green);margin:0 0 6px}
 .invseg button{font-size:12px;padding:8px 2px}
+
+/* calendario de adviento */
+.advent .streak{font:800 12px var(--b);color:#c0501a;background:#fff1e2;border-radius:999px;padding:3px 9px}
+.doors{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:6px}
+.door{position:relative;border:2px solid #b8322e;background:linear-gradient(#d84a40,#b8322e);color:#fff;border-radius:10px;padding:6px 2px;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:800 18px var(--h);cursor:default;box-shadow:inset 0 0 0 2px #f2c14a55}
+.door small{font:800 9px var(--b);opacity:.95}
+.door.today{cursor:pointer;background:linear-gradient(#f2c14a,#d8a030);border-color:#c08a20;color:#5a3a10;animation:doorGlow 1.4s ease-in-out infinite}
+@keyframes doorGlow{0%,100%{box-shadow:0 0 0 0 #f2c14a88}50%{box-shadow:0 0 0 6px #f2c14a00;transform:translateY(-1px)}}
+.door.open{background:#eef6ea;border-color:#9cc88c;color:#2c6e3a}.door.open canvas{width:24px;height:24px;image-rendering:pixelated}
+.door.missed{background:#e8e0d4;border-color:#d0c4b0;color:#a09080}.door.future{background:linear-gradient(#2f7a3c,#24603a);border-color:#24603a}
+.door.opening{animation:doorOpen .6s ease-in both}@keyframes doorOpen{to{transform:perspective(200px) rotateY(-75deg);opacity:.4}}
+.advgift{text-align:center}.advgift canvas{width:96px;height:96px;image-rendering:pixelated;animation:pop .5s ease both}
+.buzon textarea{width:100%;min-height:70px}
+.note{background:#fff8e6;border:2px dashed #e0c070;border-radius:12px;padding:8px 10px;margin:6px 0;font-size:14px}
+.note small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.note.mine{background:#f2f6fc;border-color:#b8c8e8}

@@ -78,7 +78,7 @@ const drawn=()=>!!settings().drawn_at||D.assignments.length>0;
 
 function standings(){
   const t={},today=clToday();
-  D.players.forEach(p=>t[p.id]={prog:0,chal:0,guess:0,egg:0,w:0,l:0,tie:0,days:{},best:0,bestScore:0,plays:0,today:0,retos:0});
+  D.players.forEach(p=>t[p.id]={bonus:0,prog:0,chal:0,guess:0,egg:0,w:0,l:0,tie:0,days:{},best:0,bestScore:0,plays:0,today:0,retos:0});
   D.runs.forEach(r=>{const x=t[r.player_id];if(!x)return;x.plays++;x.days[r.day]=Math.max(x.days[r.day]||0,r.pts);x.best=Math.max(x.best,r.pts);x.bestScore=Math.max(x.bestScore,r.score)});
   for(const id in t){const x=t[id];x.prog=Object.values(x.days).reduce((a,b)=>a+b,0);x.today=x.days[today]||0}
   D.retos.forEach(r=>{const x=t[r.player_id];if(!x)return;x.prog+=RETO_PTS;x.retos++;if(r.day===today)x.today+=RETO_PTS});
@@ -87,7 +87,8 @@ function standings(){
   // adivinanza: solo se puede calcular cuando el sorteo completo es visible (al cierre)
   if(D.assignments.length===D.players.length)D.guesses.forEach(g=>{const giver=D.assignments.find(a=>a.receiver===g.player_id)?.giver;if(t[g.player_id]&&giver===g.guess)t[g.player_id].guess=GUESS_PTS});
   eggOrder().forEach((e,i)=>{if(t[e.player_id])t[e.player_id].egg=EGG_PTS[i]||0});
-  for(const id in t)t[id].total=t[id].prog+t[id].chal+t[id].guess+t[id].egg;
+  (D.bonus||[]).forEach(b=>{const x=t[b.player_id];if(!x)return;x.bonus+=b.pts||0;if(b.day===today)x.today+=b.pts||0});
+  for(const id in t)t[id].total=t[id].prog+t[id].chal+t[id].guess+t[id].egg+t[id].bonus;
   return t;
 }
 const eggAll=()=>(D.eggRank||[]).filter(e=>e.status==='aprobado').sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
@@ -129,7 +130,7 @@ async function startNow(){
     setTimeout(()=>notifyNew(true),900);
     if(window.ASP_CONFIG&&ASP_CONFIG.PREVIEW)$('previewBox').hidden=false;
     setTimeout(checkXmas,1500);setInterval(checkXmas,15000);setInterval(eggReminder,60000);
-    startLive();loadHome();renderWorld();if(ls.get('asp_pad')==='0')$('ctrl').classList.add('off');
+    startLive();loadHome();renderWorld();setTimeout(dailyBonus,1200);setTimeout(checkNewItems,4500);if(ls.get('asp_pad')==='0')$('ctrl').classList.add('off');
   }catch(e){console.error(e);show('vLogin');$('loginErr').textContent='Error: '+e.message}
 }
 // Cada vez que se crea la base de datos de nuevo (temporada nueva), se borra todo lo guardado en este navegador
@@ -160,18 +161,20 @@ function notifyKey(){return 'asp_notified_'+me}
 async function notifyNew(onOpen){
   let seen=[];try{seen=JSON.parse(ls.get(notifyKey())||'[]')}catch(e){}
   const inc=D.challenges.filter(c=>c.owner===me&&c.status==='waiting_owner'),rv=toReveal();
-  const fresh=inc.filter(c=>!seen.includes('c'+c.id)),freshRv=rv.filter(c=>!seen.includes('r'+c.id));
+  const fresh=inc.filter(c=>!seen.includes('c'+c.id)),freshRv=rv.filter(c=>!seen.includes('r'+c.id)),freshN=(D.notes||[]).filter(n=>!n.mine&&!seen.includes('n'+n.id));
   document.title=(inc.length+rv.length?'('+(inc.length+rv.length)+') ':'')+'Amigo Secreto Cárdenas-Orellana';
-  if(!fresh.length&&!freshRv.length){if(onOpen)showGifts();return}
-  ls.set(notifyKey(),JSON.stringify(seen.concat(fresh.map(c=>'c'+c.id),freshRv.map(c=>'r'+c.id)).slice(-200)));
-  if(!onOpen&&(ctx||giftOpen||!$('modal').hidden||!$('reveal').hidden)){toast('🔔 '+(fresh.length?P(fresh[0].challenger).name+' te desafió':'Hay un resultado por revelar'),'good',4000);FX.S.coin();return}
+  if(!fresh.length&&!freshRv.length&&!freshN.length){if(onOpen)showGifts();return}
+  ls.set(notifyKey(),JSON.stringify(seen.concat(fresh.map(c=>'c'+c.id),freshRv.map(c=>'r'+c.id),freshN.map(n=>'n'+n.id)).slice(-300)));
+  if(!onOpen&&(ctx||giftOpen||!$('modal').hidden||!$('reveal').hidden)){toast('🔔 '+(fresh.length?P(fresh[0].challenger).name+' te desafió':freshN.length?'📮 Tu amigo secreto te escribió':'Hay un resultado por revelar'),'good',4000);FX.S.coin();return}
   FX.S.sparkle();
   const lines=fresh.map(c=>`<div class="giftrow"><span class="cv" data-p="${esc(c.challenger)}"></span><span><b>${esc(P(c.challenger).name)}</b> te desafió en tu juego. ¡Defiéndelo!</span></div>`).concat(freshRv.map(c=>{const o=c.challenger===me?c.owner:c.challenger;return `<div class="giftrow"><span class="cv" data-p="${esc(o)}"></span><span>Tu desafío con <b>${esc(P(o).name)}</b> terminó: ¡revela quién ganó!</span></div>`}));
-  const i=await modal('🔔 ¡Tienes novedades!',`<div class="stack">${lines.join('')}</div>`,[['⚔ Ver desafíos',''],['Después','ghost']],b=>fillAv(b));
-  if(i===0)location.hash='desafios';
+  freshN.forEach(n=>lines.unshift(`<div class="giftrow"><span style="font-size:26px">📮</span><span><b>Tu amigo secreto te dejó un mensaje</b> (anónimo). ¡Míralo en Mi Amigo!</span></div>`));
+  const onlyN=!fresh.length&&!freshRv.length;
+  const i=await modal('🔔 ¡Tienes novedades!',`<div class="stack">${lines.join('')}</div>`,[[onlyN?'📮 Ver mensaje':'⚔ Ver desafíos',''],['Después','ghost']],b=>fillAv(b));
+  if(i===0)location.hash=onlyN?'amigo':'desafios';
   setTimeout(showGifts,500);
 }
-function renderAll(){renderInicio();renderAmigo();renderDesafios();renderRanking();renderPerfil();renderBadges();scene&&scene.sync();renderNav()}
+function renderAll(){renderInicio();renderAdvent();renderBuzon();renderAmigo();renderDesafios();renderRanking();renderPerfil();renderBadges();scene&&scene.sync();renderNav()}
 function renderNav(){document.querySelectorAll('[data-icon]').forEach(c=>{if(c.dataset.icon==='me'){c.width=16;c.height=16;const g=c.getContext('2d');g.clearRect(0,0,16,16);g.drawImage(CHAR.sprite(lookOf(me)),0,-6)}else if(!c.dataset.done){icon(c.dataset.icon,c);c.dataset.done=1}})}
 function renderCount(){
   if(!D)return;const end=new Date(settings().end_at),ms=end-Date.now();
@@ -446,7 +449,7 @@ function renderRanking(){
   $('podium').innerHTML=pod.map((p,i)=>`<div class="pod" style="--i:${i}"><span class="nm">${esc(p.name)}</span><span class="cv" data-p="${esc(p.id)}"></span><div class="blk" style="height:${hs[i]}px;background:${cl[i]};--i:${i}">${pl[i]}º<b>${st[p.id][key]}</b></div></div>`).join('');
   fillAv($('podium'));
   const max=Math.max(1,...order.map(p=>st[p.id][key]));
-  $('rkList').innerHTML=order.map((p,i)=>{const x=st[p.id],sub=rkMode==='general'?`Progreso ${x.prog} · Desafíos ${x.chal}${x.egg?' · Easter egg +'+x.egg:''}${x.guess?' · Adivinó +'+x.guess:''} · hoy +${x.today}`:rkMode==='progreso'?`Medalla ${medal(x.best)} · récord ${x.bestScore} · ${x.retos} retos · ${x.plays} partidas`:`${x.w} ganados · ${x.l} perdidos · ${x.tie} empates`;
+  $('rkList').innerHTML=order.map((p,i)=>{const x=st[p.id],sub=rkMode==='general'?`Progreso ${x.prog} · Desafíos ${x.chal}${x.egg?' · Easter egg +'+x.egg:''}${x.guess?' · Adivinó +'+x.guess:''}${x.bonus?' · Extras +'+x.bonus:''} · hoy +${x.today}`:rkMode==='progreso'?`Medalla ${medal(x.best)} · récord ${x.bestScore} · ${x.retos} retos · ${x.plays} partidas`:`${x.w} ganados · ${x.l} perdidos · ${x.tie} empates`;
     return `<div class="r${p.id===me?' me':''}" style="animation-delay:${i*70}ms"><span class="pos">${i+1}º</span><span class="cv" data-p="${esc(p.id)}"></span><div><div class="nm">${esc(p.name)}</div><div class="sub">${esc(sub)}</div><div class="barw"><i style="background:${p.color}" data-w="${x[key]/max*100}"></i></div></div><span class="tot">${x[key]}</span></div>`}).join('');
   renderEggRank();renderGameTop();
   fillAv($('rkList'));requestAnimationFrame(()=>$('rkList').querySelectorAll('.barw i').forEach(i=>i.style.width=i.dataset.w+'%'));
@@ -512,7 +515,7 @@ function onLive(m){
   if(!D||!D.players.some(p=>p.id===m.id))return;
   const prev=peers[m.id],fresh=!prev;
   peers[m.id]={seen:Date.now(),w:m.w||(prev&&prev.w)||'plaza',snow:m.snow!=null?m.snow:(prev&&prev.snow)||0};
-  if(fresh&&m.t!=='bye'){renderLiveBar();toast('🟢 '+P(m.id).name+' está conectad'+(['javiera','marion'].includes(m.id)?'a':'o')+' ahora','',2600);Live.send({t:'hb',w:world,snow:mySnow,...lastMe})}
+  if(fresh&&m.t!=='bye'){award('juntos',null);renderLiveBar();toast('🟢 '+P(m.id).name+' está conectad'+(['javiera','marion'].includes(m.id)?'a':'o')+' ahora','',2600);Live.send({t:'hb',w:world,snow:mySnow,...lastMe})}
   const here=m.w===world;
   switch(m.t){
     case 'hb':case 'pos':if(m.x!=null)scene&&scene.netPos(m.id,m.x,m.y,m.f,here);else if(!here)scene&&scene.netPos(m.id,0,0,0,false);break;
@@ -556,10 +559,10 @@ function setFull(on){const card=$('scene').closest('.scenecard');
   try{if(on&&card.requestFullscreen&&!document.fullscreenElement)card.requestFullscreen().catch(()=>{});if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
 $('bFull').onclick=()=>setFull(!$('scene').closest('.scenecard').classList.contains('fs'));
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('scene').closest('.scenecard').classList.contains('fs'))setFull(false)});
-$('bSnow').onclick=()=>{if(!scene)return;const to=scene.act('snow');if(to){mySnow++;ls.set(snowKey(),mySnow);Live.send({t:'snow',w:world,to,snow:mySnow});renderLiveBar()}else toast('No hay nadie a quien lanzarle ❄️')};
+$('bSnow').onclick=()=>{if(!scene)return;const to=scene.act('snow');if(to){if(peers[to]&&peers[to].w===world)award('bola',null);mySnow++;ls.set(snowKey(),mySnow);Live.send({t:'snow',w:world,to,snow:mySnow});renderLiveBar()}else toast('No hay nadie a quien lanzarle ❄️')};
 $('bJump').onclick=()=>{if(!scene)return;scene.act('jump');Live.send({t:'act',w:world,a:'jump'})};
 $('bEmote').onclick=()=>{$('emotes').hidden=!$('emotes').hidden};
-$('emotes').onclick=e=>{const b=e.target.closest('button');if(!b||!scene)return;const a=b.dataset.a;$('emotes').hidden=true;const to=scene.act(a);Live.send({t:'act',w:world,a,to});if(a==='hug'&&!to)toast('Acércate a alguien para abrazarlo 🤗')};
+$('emotes').onclick=e=>{const b=e.target.closest('button');if(!b||!scene)return;const a=b.dataset.a;$('emotes').hidden=true;const to=scene.act(a);if(a==='hug'&&to&&peers[to]&&peers[to].w===world)award('abrazo',null);Live.send({t:'act',w:world,a,to});if(a==='hug'&&!to)toast('Acércate a alguien para abrazarlo 🤗')};
 $('bChat').onclick=()=>{$('chatBar').hidden=!$('chatBar').hidden;if(!$('chatBar').hidden)$('chatIn').focus()};
 $('chatBar').onsubmit=e=>{e.preventDefault();const t=$('chatIn').value.trim().slice(0,40);if(!t||!scene)return;scene.say(me,t,3.4);Live.send({t:'say',w:world,text:t});$('chatIn').value='';$('chatBar').hidden=true};
 $('bPad').onclick=()=>{$('ctrl').classList.toggle('off');ls.set('asp_pad',$('ctrl').classList.contains('off')?'0':'1')};
@@ -583,22 +586,57 @@ async function loadHome(){try{homeList=await Backend.loadHome()}catch(e){homeLis
 function resetInvHelp(){$('invHelp').textContent='Toca un objeto y después toca el lugar donde lo quieres. Los cuadros van en la pared de la casa y los adornos, en el gran árbol del patio.';$('placeCancel').hidden=true}
 let invCat='xmas';
 $('invSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;invCat=b.dataset.c;$('invSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderInv()};
-function renderInv(){if(world!=='home'||!window.HOME)return;const mine=HOME.OWN(me,invCat);
+function renderInv(){if(world!=='home'||!window.HOME)return;const un=unlockedSet(),all=HOME.OWN(me,invCat).concat(invCat==='xmas'?Object.keys(HOME.I).filter(k=>HOME.I[k].adv):[]),mine=all.filter(k=>un.has(k)),locked=all.length-mine.length,nx=HOME.nextCount(me,clToday());
   const orn=homeList.filter(h=>HOME.I[h.item]&&HOME.I[h.item].l==='orn'),totalOrn=Object.values(HOME.I).filter(v=>v.l==='orn').reduce((a,v)=>a+(v.o==='*'?1:1),0);
   $('treeProg').textContent=`🎄 Árbol entre todos: ${orn.length} de ${totalOrn} adornos puestos`+(orn.some(h=>h.item==='punta')?' · ⭐ ¡ya tiene estrella!':'');
   $('invGrid').innerHTML=mine.map(id=>{const pl=homeList.some(h=>(h.owner===me||id==='punta')&&h.item===id);return`<button class="inv${pl?' placed':''}${placingId===id?' sel':''}" data-i="${id}"><canvas width="44" height="44"></canvas>${esc(HOME.I[id].n)}<small>${pl?'✓ Puesto':HOME.I[id].l==='wall'?'Para la pared':HOME.I[id].l==='orn'?'Para el árbol':'Para el piso'}</small></button>`}).join('');
+  if(locked>0)$('invGrid').insertAdjacentHTML('beforeend',`<div class="inv" style="opacity:.6;cursor:default"><span style="font-size:26px">🔒</span>${locked} más<small>${nx?'Mañana llegan '+nx+' cositas':'En el calendario'}</small></div>`);
   $('invGrid').querySelectorAll('canvas').forEach((cv,i)=>HOME.icon(cv,mine[i]))}
 $('invGrid').onclick=e=>{const b=e.target.closest('.inv');if(b)startPlace(b.dataset.i)};
 function startPlace(id){if(!scene)return;placingId=id;renderInv();$('placeCancel').hidden=false;
   $('invHelp').textContent='👉 Ahora toca la escena donde quieres poner: '+HOME.I[id].n+(HOME.I[id].l==='wall'?' (va en la pared de la casa)':HOME.I[id].l==='orn'?' (va en el gran árbol del patio)':'');
   $('scene').scrollIntoView({behavior:'smooth',block:'center'});
-  scene.startPlacing(id,async(x,y)=>{placingId=null;try{await Backend.placeHome({item:id,x:Math.round(x),y:Math.round(y)});FX.S.coin&&FX.S.coin();FX.confetti&&FX.confetti(30,.5,.3);Live.send({t:'home'});await loadHome()}catch(er){toast(er.message,'bad')}resetInvHelp();renderInv()})}
+  const firstTime=!homeList.some(h=>h.owner===me&&h.item===id);
+  scene.startPlacing(id,async(x,y)=>{placingId=null;try{await Backend.placeHome({item:id,x:Math.round(x),y:Math.round(y)});if(firstTime)award(HOME.I[id].l==='orn'?'adorno':'decorar',id);FX.S.coin&&FX.S.coin();FX.confetti&&FX.confetti(30,.5,.3);Live.send({t:'home'});await loadHome()}catch(er){toast(er.message,'bad')}resetInvHelp();renderInv()})}
 $('placeCancel').onclick=()=>{scene&&scene.cancelPlacing();placingId=null;resetInvHelp();renderInv()};
 async function itemTap(it){const d=HOME.I[it.item];if(!d)return;
   if(it.owner!==me&&it.item!=='punta'){toast(`${d.n} · lo puso ${P(it.owner).name}`);return}
   const i=await modal(d.n,'<p class="muted">¿Qué quieres hacer con este objeto?</p>',[['Moverlo',''],['Guardarlo','ghost'],['Nada','ghost']]);
   if(i===0)startPlace(it.item);
   else if(i===1){try{await Backend.removeHome(it.item);Live.send({t:'home'});await loadHome();toast('Guardado en tus cosas')}catch(er){toast(er.message,'bad')}}}
+
+
+// ================= puntos extra, calendario de adviento, cositas diarias y buzón =================
+const BONUS_LBL={visita:'por pasar hoy',racha:'🔥 por tu racha',decorar:'por decorar la casa',adorno:'por adornar el árbol',bola:'por la bola de nieve',abrazo:'por el abrazo',juntos:'por jugar juntos en línea',adviento:'del calendario',buzon:'por escribirle a tu amigo secreto'};
+async function award(kind,ref,quiet){try{const pts=await Backend.awardBonus(kind,ref);if(pts>0){D.bonus=D.bonus||[];D.bonus.push({player_id:me,day:clToday(),kind,ref:ref||null,pts});if(!quiet){toast(`+${pts} ⭐ ${BONUS_LBL[kind]||''}`,'good',2400);FX.S.coin&&FX.S.coin()}renderAdvent();if(tab==='ranking')renderRanking()}return pts}catch(e){return 0}}
+async function dailyBonus(){const a=await award('visita',null,true),b=await award('racha',null,true);if(a||b)toast(`☀️ ¡Hola de nuevo! +${a+b} ⭐ por entrar hoy`+(streak()>1?` · 🔥 ${streak()} días seguidos`:''),'good',3500)}
+function streak(){const days=new Set((D.bonus||[]).filter(b=>b.player_id===me&&b.kind==='visita').map(b=>b.day));let s=0;const t=new Date(clToday()+'T12:00:00Z');while(days.has(t.toISOString().slice(0,10))){s++;t.setUTCDate(t.getUTCDate()-1)}return s}
+const advOpened=()=>(D.bonus||[]).filter(b=>b.player_id===me&&b.kind==='adviento').map(b=>b.ref);
+const ADV_MSG={'2026-12-19':'¡Primera puertita! 🎉 Que empiece la cuenta regresiva más linda del año.','2026-12-20':'Dato navideño: en Chile el Viejito Pascuero llega a medianoche… ¡a portarse bien! 🎅','2026-12-21':'Hoy es el día más largo del año acá en el sur. ¡Más luz para jugar! ☀️','2026-12-22':'Ya falta poquito 👀 ¿Ya sabes qué le vas a regalar a tu amigo secreto?','2026-12-23':'Mañana es Nochebuena. ¡Que no falte el pan de pascua y la cola de mono! 🥂','2026-12-24':'¡Llegó Nochebuena! 🎄 Hoy a las 18:00 pasa algo mágico en la plaza…'};
+function renderAdvent(){if(!$('advent')||!D)return;const today=clToday(),op=new Set(advOpened()),s=streak();
+  $('advent').innerHTML=`<div class="cardhead"><h3>🗓️ Calendario de Adviento</h3><span class="streak">🔥 ${s} día${s===1?'':'s'} seguido${s===1?'':'s'}</span></div><p class="muted sm">Abre una puertita cada día: trae puntos y un regalo dorado para decorar. ¡Si no entras ese día, se cierra!</p>
+  <div class="doors">${ADV_DAYS.map((d,i)=>{const st=op.has(d)?'open':d===today?'today':d<today?'missed':'future';return`<button class="door ${st}" data-d="${d}" ${st==='today'?'':'disabled'}><b>${+d.slice(8)}</b>${st==='open'?'<canvas width="28" height="28"></canvas>':''}<small>${st==='open'?'+'+ADV_PTS[i]+' ⭐':st==='today'?'¡Ábrela!':st==='missed'?'Se cerró':'dic'}</small></button>`}).join('')}</div>`;
+  $('advent').querySelectorAll('.door.open canvas').forEach(cv=>HOME.icon(cv,'adv_'+cv.parentNode.dataset.d.slice(8)));
+}
+$('advent').onclick=async e=>{const b=e.target.closest('.door.today');if(!b||b.classList.contains('opening'))return;const d=b.dataset.d;b.classList.add('opening');FX.S.sparkle&&FX.S.sparkle();
+  await new Promise(r=>setTimeout(r,600));const pts=await award('adviento',d,true);if(!pts){renderAdvent();toast('Esta puertita ya no se puede abrir');return}
+  FX.confetti&&FX.confetti(120,.5,.3);FX.S.fanfare&&FX.S.fanfare();const k='adv_'+d.slice(8);
+  await modal(`🎁 Puertita del ${+d.slice(8)} de diciembre`,`<div class="advgift"><canvas id="advCv" width="96" height="96"></canvas><p><b>+${pts} puntos</b> y un regalo para decorar la Casa y patio: <b>${esc(HOME.I[k].n)}</b></p><p class="muted">${ADV_MSG[d]||''}</p></div>`,[['¡Genial!','']],()=>HOME.icon($('advCv'),k));
+  renderAdvent();renderInv()};
+function unlockedSet(){return HOME.unlocked(me,clToday(),advOpened())}
+async function checkNewItems(){if(!D||!window.HOME)return;if(!$('modal').hidden||ctx||cineOn){setTimeout(checkNewItems,4000);return}
+  const ord=HOME.order(me),un=unlockedSet(),n=ord.filter(k=>un.has(k)).length,key='asp_unl_'+me,seen=+(ls.get(key)||0);ls.set(key,n);
+  if(n<=seen)return;const nuevos=ord.filter(k=>un.has(k)).slice(seen,n);
+  await modal(seen?'🎁 ¡Te llegaron cositas nuevas!':'🎁 ¡Tienes cositas para decorar!',`<p class="muted">${seen?'Hoy':'Para empezar'} recibiste ${nuevos.length} cosas para la <b>Casa y patio</b> (desliza la escena de inicio para ir). Cada día llegan más, y decorar también da puntos.</p><div class="invgrid">${nuevos.map(k=>`<div class="inv"><canvas width="44" height="44" data-k="${k}"></canvas>${esc(HOME.I[k].n)}</div>`).join('')}</div>`,[['¡A decorar!',''],['Después','ghost']],b=>b.querySelectorAll('canvas[data-k]').forEach(cv=>HOME.icon(cv,cv.dataset.k))).then(i=>{if(i===0){go('inicio');setWorld('home')}});
+}
+function renderBuzon(){if(!$('buzon')||!D)return;const a=D.assignments.find(x=>x.giver===me),rec=(D.notes||[]).filter(n=>!n.mine),sent=(D.notes||[]).filter(n=>n.mine);
+  const fmtD=s=>new Date(s).toLocaleString('es-CL',{timeZone:'America/Santiago',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  $('buzon').innerHTML=`<h3>📮 Buzón secreto</h3>${a?`<p class="muted sm">Escríbele a <b>${esc(P(a.receiver).name)}</b> sin que sepa que eres tú: un saludo, una pista falsa, un piropo… (+5 ⭐ una vez al día)</p><textarea id="noteIn" maxlength="140" placeholder="Ej: Este año te tengo una sorpresa que te va a encantar 🤫"></textarea><div class="row" style="justify-content:space-between;align-items:center"><small class="muted" id="noteCnt">0/140</small><button class="btn sm" id="noteSend">Enviar anónimo</button></div>`:'<p class="muted sm">Cuando Javiera lance el sorteo, podrás escribirle mensajes anónimos a tu amigo secreto.</p>'}
+  ${rec.length?`<h4>Mensajes que te dejó tu amigo secreto</h4>${rec.slice().reverse().map(n=>`<div class="note">${esc(n.text)}<small>${fmtD(n.created_at)} · anónimo</small></div>`).join('')}`:'<p class="muted sm">Todavía no te han escrito. 👀</p>'}
+  ${sent.length?`<details><summary class="muted sm">Lo que tú has enviado (${sent.length})</summary>${sent.slice().reverse().map(n=>`<div class="note mine">${esc(n.text)}<small>${fmtD(n.created_at)}</small></div>`).join('')}</details>`:''}`;
+  if(a){$('noteIn').oninput=()=>$('noteCnt').textContent=$('noteIn').value.length+'/140';
+    $('noteSend').onclick=async()=>{const t=$('noteIn').value.trim();if(!t)return toast('Escribe algo primero');$('noteSend').disabled=true;try{const pts=await Backend.sendNote(t);toast('📮 ¡Mensaje enviado en secreto!'+(pts?` +${pts} ⭐`:''),'good');FX.S.coin&&FX.S.coin();await refresh()}catch(e){toast(e.message,'bad')}finally{if($('noteSend'))$('noteSend').disabled=false}}}
+}
 
 // ================= recordatorio del easter egg =================
 let lastRemind=Date.now();
