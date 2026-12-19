@@ -82,8 +82,9 @@ function updMarion(dt){
 // ---------- escena ----------
 let cages=[],wins=[],floorY=0,bgCache=null;
 function layout(){
-  const H=V.H;floorY=H-70;
-  cages=[0,1,2].map(i=>({i,x:7+i*58,y:H-62,w:48,h:50,count:cages[i]?cages[i].count:3,door:0,alarm:0,flash:0}));
+  // se dejan ~28 px libres abajo para que el aviso de Netlify no tape las etiquetas de las jaulas
+  const H=V.H;floorY=H-96;
+  cages=[0,1,2].map(i=>({i,x:7+i*58,y:H-88,w:48,h:50,count:cages[i]?cages[i].count:3,door:0,alarm:0,flash:0}));
   wins=[{x:8,y:46,w:44,h:36},{x:128,y:46,w:44,h:36}];
 }
 layout();

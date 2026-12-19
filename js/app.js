@@ -5,7 +5,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=n=>'$'+Math.round(+n||0).toLocaleString('es-CL');
 const hash=s=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
 const rng=seed=>()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 
 // ================= íconos pixel =================
 const ICONS={
@@ -116,17 +116,19 @@ function start(){return starting||(starting=startNow().finally(()=>{starting=nul
 async function startNow(){
   if(me&&scene)return;
   try{const r=await Backend.init();
-    if(!r.user){show('vLogin');if(!loginScene)loginScene=Scene.create($('loginScene'),{getActors:()=>PLAYERS_DEFAULT.map(p=>({id:p.id,name:p.name,look:CHAR.norm(null,p.id)})),meId:null});return}
+    if(!r.user){show('vLogin');if(!loginScene)loginScene=Scene.create($('loginScene'),{place:Date.now()>=XMAS_AT?'in':'out',getActors:()=>PLAYERS_DEFAULT.map(p=>({id:p.id,name:p.name,look:CHAR.norm(null,p.id)})),meId:null});return}
     if(!r.me){show('vNoInvite');return}
     if(r.needPass){$('spUser').value=r.email||'';show('vSetPass');setTimeout(()=>$('spPass').focus(),100);return}
     me=r.me;if(loginScene){loginScene.destroy();loginScene=null}
     show('vHome');await Backend.forfeitStale();await Backend.claimGifts();await refresh(true);freshStart();route();
-    scene=Scene.create($('scene'),{getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id)})),meId:me,intro:!ls.get('asp_intro_'+me),onTap:tapActor,eggKey:'asp_egg_'+me,onEgg:first=>{FX.confetti(160,.5,.2);if(first)toast('✨ ¡Descubriste el secreto de las nubes! '+(EGG_COMPETE.includes(me)?'Anótalo en el desafío principal':'Cuéntalo en el desafío principal (tú juegas por diversión)'),'good',5000)}});
+    scene=Scene.create($('scene'),{place:isXmas()?'in':'out',getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),meId:me,intro:!ls.get('asp_intro_'+me),onTap:tapActor,eggKey:'asp_egg_'+me,onEgg:first=>{FX.confetti(160,.5,.2);if(first)toast('✨ ¡Descubriste el secreto de las nubes! '+(EGG_COMPETE.includes(me)?'Anótalo en el desafío principal':'Cuéntalo en el desafío principal (tú juegas por diversión)'),'good',5000)}});
     ls.set('asp_intro_'+me,'1');
     Backend.onChange(debounce(()=>{if(!ctx)refresh()},800));
     setInterval(()=>{if(!ctx)refresh()},45000);
     addEventListener('focus',()=>{if(!ctx)refresh()});
     setTimeout(()=>notifyNew(true),900);
+    if(window.ASP_CONFIG&&ASP_CONFIG.PREVIEW)$('previewBox').hidden=false;
+    setTimeout(checkXmas,1500);setInterval(checkXmas,15000);setInterval(eggReminder,60000);
   }catch(e){console.error(e);show('vLogin');$('loginErr').textContent='Error: '+e.message}
 }
 // Cada vez que se crea la base de datos de nuevo (temporada nueva), se borra todo lo guardado en este navegador
@@ -321,7 +323,7 @@ async function showGifts(){
 }
 let slot='head',draft=null;
 function renderPerfil(){
-  const p=myP();$('meName').textContent=p.name;$('meGame').textContent='Tu juego: '+(GAMES[p.game]?.name||'');
+  const p=myP();if(document.activeElement!==$('mottoIn')){$('mottoIn').value=p.motto||'';$('mottoCnt').textContent=($('mottoIn').value.length)+'/40'}$('meName').textContent=p.name;$('meGame').textContent='Tu juego: '+(GAMES[p.game]?.name||'');
   if(!draft)draft={...lookOf(me)};
   drawMirror();
   $('slotSeg').innerHTML=CHAR.SLOTS.map(([k,n])=>`<button data-s="${k}" class="${k===slot?'on':''}">${n}</button>`).join('');
@@ -445,7 +447,7 @@ function renderRanking(){
   const max=Math.max(1,...order.map(p=>st[p.id][key]));
   $('rkList').innerHTML=order.map((p,i)=>{const x=st[p.id],sub=rkMode==='general'?`Progreso ${x.prog} · Desafíos ${x.chal}${x.egg?' · Easter egg +'+x.egg:''}${x.guess?' · Adivinó +'+x.guess:''} · hoy +${x.today}`:rkMode==='progreso'?`Medalla ${medal(x.best)} · récord ${x.bestScore} · ${x.retos} retos · ${x.plays} partidas`:`${x.w} ganados · ${x.l} perdidos · ${x.tie} empates`;
     return `<div class="r${p.id===me?' me':''}" style="animation-delay:${i*70}ms"><span class="pos">${i+1}º</span><span class="cv" data-p="${esc(p.id)}"></span><div><div class="nm">${esc(p.name)}</div><div class="sub">${esc(sub)}</div><div class="barw"><i style="background:${p.color}" data-w="${x[key]/max*100}"></i></div></div><span class="tot">${x[key]}</span></div>`}).join('');
-  renderEggRank();
+  renderEggRank();renderGameTop();
   fillAv($('rkList'));requestAnimationFrame(()=>$('rkList').querySelectorAll('.barw i').forEach(i=>i.style.width=i.dataset.w+'%'));
   // premio especial
   const S=settings(),tot=fundTotal(),o=D.players.slice().sort((a,b)=>st[b.id].total-st[a.id].total);
@@ -458,11 +460,60 @@ function renderRanking(){
   $('contr').innerHTML=D.players.map(p=>`<div><span class="cv" data-p="${esc(p.id)}"></span><span>${esc(p.name)}: ${fmt(D.fund.find(f=>f.player_id===p.id)?.amount||0)}</span></div>`).join('');fillAv($('contr'));
   if(document.activeElement!==$('myAmt'))$('myAmt').value=D.fund.find(f=>f.player_id===me)?.amount||'';
 }
+$('mottoIn').oninput=()=>{$('mottoCnt').textContent=$('mottoIn').value.length+'/40'};
+$('mottoSave').onclick=async()=>{const v=$('mottoIn').value.trim().slice(0,40);try{await Backend.setMotto(v);FX.S.coin&&FX.S.coin();toast(v?'💬 ¡Listo! Tu personaje lo dirá en la pantalla':'Frase borrada','good');await refresh();if(v&&scene)scene.say(me,v)}catch(e){toast(e.message,'bad')}};
 $('rkSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;rkMode=b.dataset.r;$('rkSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));FX.S.tab();renderRanking()};
 $('saveAmt').onclick=async()=>{const v=Math.max(0,parseInt(String($('myAmt').value).replace(/\D/g,''))||0);try{await Backend.setFund(v);FX.S.coin();toast('Aporte guardado: '+fmt(v),'good');refresh()}catch(e){toast(e.message,'bad')}};
 
 // ================= pestañas =================
 const TABS=['inicio','amigo','desafios','ranking','perfil'];
+// ================= Nochebuena =================
+const XMAS_AT=new Date('2026-12-24T18:00:00-03:00').getTime();
+const isXmas=()=>Date.now()>=XMAS_AT||ls.get('asp_simxmas')==='1';
+let cineOn=false;
+function checkXmas(){
+  if(!scene||cineOn)return;
+  if(!isXmas()){if(scene.place!=='out')scene.setPlace('out');return}
+  if(!ls.get('asp_xmas_'+me)){if(!ctx)playCine();return}
+  if(scene.place!=='in')scene.setPlace('in');
+}
+function playCine(){
+  if(cineOn)return;cineOn=true;
+  const box=$('cine'),cv=$('cineCv');box.hidden=false;box.className='in';document.body.style.overflow='hidden';
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  FX.playSong&&FX.playSong('silent');scene&&scene.pause(true);
+  const capEl=$('cineCap'),subEl=$('cineSub');
+  let cs=null;
+  const done=()=>{ls.set('asp_xmas_'+me,'1');box.className='out';FX.confetti&&FX.confetti(120,.5,.3);
+    setTimeout(()=>{cs&&cs.destroy();box.hidden=true;box.className='';document.body.style.overflow='';cineOn=false;
+      if(scene){scene.setPlace('in');scene.pause(tab!=='inicio')}toast('🎄 ¡Feliz Nochebuena! Ahora estamos todos adentro de la casa','good',5000)},1200)};
+  cs=Scene.create(cv,{getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),meId:me,
+    cine:{meName:myP().name,onCap:(a,b)=>{if(a!==capEl.textContent){capEl.textContent=a;capEl.classList.remove('pop');void capEl.offsetWidth;capEl.classList.add('pop')}subEl.textContent=b},onDone:done}});
+}
+['pointerdown','click','keydown','touchmove','wheel'].forEach(ev=>$('cine').addEventListener(ev,e=>{e.preventDefault();e.stopPropagation()},{passive:false}));
+$('simXmas').onclick=()=>{ls.set('asp_simxmas','1');ls.del('asp_xmas_'+me);go('inicio');setTimeout(checkXmas,300)};
+$('simOut').onclick=()=>{ls.del('asp_simxmas');ls.del('asp_xmas_'+me);if(Date.now()<XMAS_AT&&scene)scene.setPlace('out');toast('De vuelta afuera ❄️')};
+
+// ================= recordatorio del easter egg =================
+let lastRemind=Date.now();
+const EGG_NUDGES=['👀 Psst… ¿ya encontraste el easter egg? Está más cerca de lo que crees.','🥚 El easter egg sigue escondido… ¡date una vuelta por la pantalla de inicio!','✨ Hay un secreto en la escena de inicio esperando que lo descubras.','🔎 ¿Y el easter egg? Todavía no lo has encontrado…','🌨️ Algo mágico se esconde en la escena… ¿te animas a buscarlo?'];
+function eggReminder(){
+  if(!D||ctx||cineOn||tab!=='inicio'||document.hidden||isXmas()||ended())return;
+  if((D.eggReports||[]).some(e=>e.player_id===me))return;
+  if(Date.now()-lastRemind<4*60*1000)return;lastRemind=Date.now();
+  toast(EGG_NUDGES[Math.floor(Math.random()*EGG_NUDGES.length)]+(EGG_COMPETE.includes(me)?'':' (tú juegas por diversión)'),'',6000);
+}
+
+// ================= récords por juego =================
+function renderGameTop(){
+  const rows=Object.keys(GAMES).map(gk=>{const best={},own=ownerOf(gk);
+    D.runs.filter(r=>r.game===gk).forEach(r=>{if(!best[r.player_id]||r.score>best[r.player_id].s)best[r.player_id]={s:r.score,ch:false}});
+    D.scores.forEach(s=>{const ch=D.challenges.find(c=>c.id===s.challenge_id);if(!ch||ch.status!=='done'||ch.owner!==own)return;if(!best[s.player_id]||s.score>best[s.player_id].s)best[s.player_id]={s:s.score,ch:s.player_id!==own}});
+    return{gk,top:Object.entries(best).sort((a,b)=>b[1].s-a[1].s).slice(0,3)}});
+  $('gameTop').innerHTML=`<h3>🏅 Récords por juego</h3><p class="muted sm">El mejor puntaje de cada uno en cada juego (incluye los desafíos ya revelados).</p><div class="gtop">${rows.map(({gk,top})=>`<div class="g"><canvas data-g="${gk}" width="56" height="40"></canvas><div><b>${esc(GAMES[gk].name)}</b><ol>${top.length?top.map(([pid,x],i)=>`<li><span>${['🥇','🥈','🥉'][i]} ${esc(P(pid).name)}${x.ch?' <small>(desafío)</small>':''}</span><b>${x.s}</b></li>`).join(''):'<li><small>Nadie ha jugado todavía</small></li>'}</ol></div></div>`).join('')}</div>`;
+  $('gameTop').querySelectorAll('canvas[data-g]').forEach(cv=>thumb(cv.dataset.g,cv));
+}
+
 function route(){const t=location.hash.slice(1);go(TABS.includes(t)?t:'inicio',true)}
 function go(t,silent){
   const prev=TABS.indexOf(tab),next=TABS.indexOf(t);tab=t;

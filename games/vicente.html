@@ -79,7 +79,8 @@ const MK={};
 // PUTT LARGO
 MK.putt=lvl=>{
   const H=V.H,o={n:'PUTT LARGO',sport:'g',i:'Arrastra hacia atrás desde la pelota y suelta. Las flechas muestran la pendiente.'};
-  const b={x:90,y:H-44,vx:0,vy:0},hole={x:90+rnd(-35,35),y:62+rnd(0,10)};
+  // la pelota queda más arriba para que haya espacio abajo para tirar con el dedo
+  const b={x:90,y:Math.round(Math.min(H-44,H*.6)),vx:0,vy:0},hole={x:90+rnd(-38,38),y:56+rnd(0,8)};
   const sl={x:(Math.random()<.5?-1:1)*rnd(10,16)*(1+lvl*.9),y:rnd(-5,5)*(1+lvl)};
   let st='aim',aim=null,t=0,limit=10,holed=false,drop=0;
   o.down=p=>{if(st==='aim'&&Math.hypot(p.x-b.x,p.y-b.y)<28)aim={x:p.x,y:p.y}};

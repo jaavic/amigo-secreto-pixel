@@ -38,7 +38,7 @@ function Supa(cfg){
     async load(){
       const q=t=>sb.from(t).select('*');
       const [players,settings,runs,retos,quiz,challenges,scores,wishes,fund,assignments,guesses,items,looks,eggRank,eggReports]=await Promise.all([
-        sb.from('players').select('id,name,game,color,is_admin'),q('settings').eq('id',1).maybeSingle(),
+        sb.from('players').select('id,name,game,color,is_admin,motto'),q('settings').eq('id',1).maybeSingle(),
         sb.from('runs').select('id,player_id,game,score,pts,day,created_at').order('created_at',{ascending:false}).limit(3000),
         q('retos_done'),q('quiz_answers'),q('challenges').order('created_at',{ascending:false}),q('challenge_scores'),q('wishes').order('created_at'),q('fund'),
         sb.from('assignments').select('giver,receiver'),q('guesses'),sb.from('items').select('id,owner,item,source,opened,created_at').order('created_at'),q('looks'),sb.rpc('egg_ranking'),q('egg_reports')]);
@@ -63,6 +63,7 @@ function Supa(cfg){
     async openGift(id){return err(await sb.rpc('open_gift',{p_id:id}))},
     async sendGift(id){err(await sb.rpc('send_gift',{p_id:id}))},
     async saveLook(l){err(await sb.rpc('save_look',{p_look:l}))},
+    async setMotto(m){err(await sb.rpc('set_motto',{p_motto:m}))},
     onChange(cb){try{sb.channel('asp').on('postgres_changes',{event:'*',schema:'public',table:'challenges'},cb).on('postgres_changes',{event:'INSERT',schema:'public',table:'runs'},cb).subscribe()}catch(e){}},
   };
 }
@@ -96,7 +97,7 @@ function Demo(){
     async load(){
       const vis=db.scores.filter(s=>s.player_id===me||db.challenges.find(c=>c.id===s.challenge_id)?.status==='done');
       const op=open();
-      return JSON.parse(JSON.stringify({players:PLAYERS_DEFAULT,settings:db.settings,runs:db.runs.slice().reverse(),retos:db.retos,quiz:db.quiz,challenges:db.challenges.slice().reverse(),scores:vis,wishes:db.wishes,fund:db.fund,
+      return JSON.parse(JSON.stringify({players:PLAYERS_DEFAULT.map(p=>({...p,motto:(db.mottos||{})[p.id]||null})),settings:db.settings,runs:db.runs.slice().reverse(),retos:db.retos,quiz:db.quiz,challenges:db.challenges.slice().reverse(),scores:vis,wishes:db.wishes,fund:db.fund,
         assignments:db.assignments.filter(a=>a.giver===me||!op),guesses:db.guesses.filter(g=>g.player_id===me||!op),items:db.items.filter(i=>i.owner===me).map(({earned_by,...r})=>r),looks:db.looks,
         eggRank:db.eggs.map(({answer,...r})=>r).sort((a,b)=>a.created_at<b.created_at?-1:1),eggReports:db.eggs.filter(e=>e.player_id===me||me==='javiera')}));
     },
@@ -132,6 +133,7 @@ function Demo(){
     async sendGift(id){const a=db.assignments.find(a=>a.giver===me);if(!a)throw new Error('Primero tiene que hacerse el sorteo');const i=db.items.find(i=>i.id===id&&i.owner===me&&i.opened);if(!i)throw new Error('Ese regalo no es tuyo');
       const lk=(db.looks.find(l=>l.player_id===me)||{}).look||{};if(Object.values(lk).includes(i.item)&&db.items.filter(x=>x.owner===me&&x.item===i.item&&x.opened).length===1)throw new Error('Te lo tienes puesto: sácatelo primero en el ropero');
       i.owner=a.receiver;i.source='amigo';i.opened=false;i.created_at=now();save()},
+    async setMotto(m){need();db.mottos=db.mottos||{};db.mottos[me]=String(m||'').trim().slice(0,40)||null;save()},
     async saveLook(l){need();const mine=new Set(db.items.filter(i=>i.owner===me&&i.opened).map(i=>i.item));for(const s of ['head','face','neck','body','hand'])if(l[s]&&!mine.has(l[s]))throw new Error('No tienes esa prenda');
       db.looks=db.looks.filter(x=>x.player_id!==me);db.looks.push({player_id:me,look:l});save()},
     onChange(cb){addEventListener('storage',e=>{if(e.key===KEY){try{db=JSON.parse(e.newValue)}catch(_){};cb()}})},

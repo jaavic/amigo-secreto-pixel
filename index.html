@@ -55,6 +55,12 @@
   <div class="card login"><h2>Ups…</h2><p>Este correo no está en la lista del amigo secreto. Entra con el correo que le diste a Javiera.</p><button class="btn ghost" id="noInvOut">Salir</button></div>
 </section>
 
+<div id="cine" hidden aria-live="polite">
+  <div class="cine-cap" id="cineCap"></div>
+  <canvas id="cineCv" class="scene"></canvas>
+  <div class="cine-sub" id="cineSub"></div>
+</div>
+
 <!-- ============ APP ============ -->
 <section class="view" id="vHome" hidden>
   <header class="top">
@@ -73,13 +79,7 @@
         <div class="hello" id="hello">¡Hola!</div>
         <div class="sign"><b id="xmasDays">0</b><span id="xmasTxt">días para Navidad</span></div>
       </div>
-      <div class="card egg" id="eggCard"></div>
       <div class="notice" id="notice" hidden></div>
-      <div class="card">
-        <div class="cardhead"><h3>Faltan para el cierre</h3><span class="flake">❄</span></div>
-        <div class="count"><div><b id="cdD">0</b><small>días</small></div><div><b id="cdH">00</b><small>horas</small></div><div><b id="cdM">00</b><small>min</small></div><div><b id="cdS">00</b><small>seg</small></div></div>
-        <p class="muted sm" id="cdDate"></p>
-      </div>
       <div class="card next">
         <small class="kicker">TU JUEGO</small>
         <div class="gamerow"><canvas id="heroCv" class="thumb" width="56" height="40"></canvas><div><h3 id="heroName">—</h3><p class="muted sm" id="heroTxt"></p></div></div>
@@ -89,6 +89,12 @@
       <div class="card">
         <h3>Retos de hoy</h3>
         <div id="retos" class="list"></div>
+      </div>
+      <div class="card egg" id="eggCard"></div>
+      <div class="card">
+        <div class="cardhead"><h3>Faltan para el cierre</h3><span class="flake">❄</span></div>
+        <div class="count"><div><b id="cdD">0</b><small>días</small></div><div><b id="cdH">00</b><small>horas</small></div><div><b id="cdM">00</b><small>min</small></div><div><b id="cdS">00</b><small>seg</small></div></div>
+        <p class="muted sm" id="cdDate"></p>
       </div>
       <div class="card">
         <h3>Tu avance (7 días)</h3>
@@ -127,6 +133,7 @@
       <div class="seg" id="rkSeg" role="tablist"><button data-r="general" class="on">General</button><button data-r="progreso">Progreso</button><button data-r="desafios">Desafíos</button></div>
       <div class="card podiumcard"><div class="podium" id="podium"></div></div>
       <div id="rkList" class="rk"></div>
+      <div class="card" id="gameTop"></div>
       <div class="card" id="eggRank"></div>
       <div class="card fund">
         <h3>Premio especial 1º y 2º lugar</h3>
@@ -159,6 +166,12 @@
         <h2 id="meName">—</h2>
         <p class="muted sm" id="meGame"></p>
       </div>
+      <div class="card motto">
+        <h3>💬 Tu frase en la pantalla</h3>
+        <p class="muted sm">Escribe algo y tu personaje lo dirá de vez en cuando en la escena de inicio, para que todos lo vean.</p>
+        <div class="row"><input id="mottoIn" maxlength="40" placeholder="Ej: ¡Este año gano yo! 🏆" aria-label="Tu frase"><button class="btn sm" id="mottoSave">Guardar</button></div>
+        <p class="muted sm" id="mottoCnt">0/40</p>
+      </div>
       <div class="card" id="giftsBox"></div>
       <div class="card ropero">
         <h3>Ropero</h3>
@@ -168,6 +181,10 @@
         <div class="row end"><button class="btn ghost" id="lookReset">Deshacer</button><button class="btn" id="lookSave">Guardar</button></div>
       </div>
       <div class="card" id="adminBox" hidden></div>
+      <div class="card preview" id="previewBox" hidden>
+        <h3>🧪 Vista previa (solo en esta versión de prueba)</h3>
+        <div class="stack"><button class="btn" id="simXmas">🎄 Simular el día de Nochebuena</button><button class="btn ghost" id="simOut">Volver a la escena de afuera</button></div>
+      </div>
       <div class="card stack">
         <button class="btn ghost" id="chPass">Cambiar mi contraseña</button>
         <button class="btn ghost" id="outBtn">Cerrar sesión</button>

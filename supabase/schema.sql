@@ -29,7 +29,8 @@ create table public.players(
   color text not null,
   email text unique,
   is_admin boolean not null default false,
-  user_id uuid unique references auth.users(id) on delete set null
+  user_id uuid unique references auth.users(id) on delete set null,
+  motto text check (char_length(motto) <= 40)
 );
 
 -- ===== PARTICIPANTES (correos reales) =====
@@ -480,7 +481,7 @@ alter table public.fund enable row level security;
 -- Solo participantes con cuenta asociada pueden leer
 create policy "leer jugadores" on public.players for select to authenticated using (me_id() is not null);
 revoke select on public.players from anon, authenticated;
-grant select (id,name,game,color,is_admin) on public.players to authenticated;
+grant select (id,name,game,color,is_admin,motto) on public.players to authenticated;
 
 create policy "leer ajustes" on public.settings for select to authenticated using (me_id() is not null);
 create policy "editar ajustes (solo admin)" on public.settings for update to authenticated using (is_admin()) with check (is_admin());
@@ -503,3 +504,15 @@ create policy "leer fondo" on public.fund for select to authenticated using (me_
 
 -- tiempo real para que los desafíos y partidas aparezcan al tiro
 alter publication supabase_realtime add table public.challenges, public.runs;
+
+-- ===== frase personal del personaje =====
+
+create or replace function public.set_motto(p_motto text) returns void
+language plpgsql security definer set search_path = public as $$
+declare pid text := me_id();
+begin
+  if pid is null then raise exception 'No autorizado'; end if;
+  update players set motto = nullif(left(trim(coalesce(p_motto,'')),40),'') where id = pid;
+end $$;
+revoke execute on function public.set_motto(text) from public, anon;
+grant execute on function public.set_motto(text) to authenticated;

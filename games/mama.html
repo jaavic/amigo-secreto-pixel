@@ -28,6 +28,7 @@
   <div class="sub">Javiera sola en casa con los dos.<br>Aguanta 2:00 hasta la hora de dormir. ¡Todo va rapidísimo!</div>
   <div class="help box">• Toca un lugar y Javiera corre hasta ahí y lo usa.<br>• Lleva una cosa a la vez. Los mesones (gris) guardan cosas.<br>• Nuggets: congelador → sartén (no los quemes).<br>• Fruta: frutero → tabla (toca 3 veces para picar).<br>• Mamadera: leche → calentador.<br>• Pañal, chupete, juguete: directo a quien lo pide.<br>• El mayor tira legos: ¡pisarlos duele! Llévalos a la caja de juguetes (+3).</div>
   <div class="help box" id="legend"></div>
+  <div class="help box" style="font-size:8px;line-height:1.7"><b>LUGARES DE LA COCINA</b> (cada uno tiene su nombre en el juego):<br>🥛 LECHE: refri con la leche · 🧊 CONGEL.: congelador con nuggets crudos<br>🍳 SARTÉN: fríe los nuggets · 🍎 FRUTERO: saca fruta · 🔪 TABLA: pica la fruta<br>🍼 CALENT.: calienta la mamadera · 🗑️ BASURA: bota lo quemado<br>🧸 JUGUETES: caja de juguetes y legos · 🧷 PAÑALES · 🍭 CHUPETES<br>⬜ Mesones grises: dejan cosas guardadas</div>
   <button id="play" class="btn">¡VAMOS!</button>
   <div class="btns"><button class="btn alt" id="mhome">◀ VOLVER</button></div>
   <div class="best" id="mbest"></div>
@@ -65,6 +66,8 @@ const ICR={
 const IC={};for(const k in ICR)IC[k]=PX.spr(ICR[k],IP);
 IC.nug=PX.spr(ICR.nug_raw,{...IP,P:'#e0a040',p:'#b87020'});
 IC.quemado=PX.spr(ICR.nug_raw,{...IP,P:'#483830',p:'#201810'});
+const SNAME={L:'LECHE',N:'CONGEL.',S:'SARTÉN',T:'TABLA',F:'FRUTERO',W:'CALENT.',X:'BASURA',J:'JUGUETES',D:'PAÑALES',C:'CHUPETES'};
+const ONAME={nug:'NUGGETS',fruta_p:'FRUTA',leche:'LECHE',juguete:'JUGUETE',mamadera:'MAMADERA',panal:'PAÑAL',chupete:'CHUPETE'};
 const NAME={leche:'LECHE',nug_raw:'NUGGETS CRUDOS',nug:'NUGGETS',quemado:'QUEMADO',fruta:'FRUTA',fruta_p:'FRUTA PICADA',mamadera:'MAMADERA',panal:'PAÑAL',chupete:'CHUPETE',juguete:'JUGUETE',lego:'LEGO'};
 // ---------- personajes ----------
 const SPR_F=["..oooooo..",".ohhhhhho.","ohhhhhhhho","ohhsssshho","osesssseso","osssssssso",".osssmsso.","..ojjjjo..",".ojjjjjjo.","osjjjjjjso","osjJJJJjso",".oJJJJJJo.",".oppppppo.",".opo..opo.",".owo..owo.",".ooo..ooo."];
@@ -214,6 +217,7 @@ function drawStation(ch,x,y,s){
 function bubble(x,y,o){
   const p=Math.max(0,o.t/o.max);R(x,y,16,18,'#303040');R(x+1,y+1,14,16,p<.3&&Math.floor(T*6)%2?'#ffd0d0':'#f8f8f8');g.drawImage(IC[o.item],x+4,y+3);
   R(x+2,y+13,12,3,'#c8c8d0');R(x+2,y+13,Math.round(12*p),3,p>.5?'#40b050':p>.25?'#f8b030':'#e04848');
+  {const n=(ONAME[o.item]||'');g.save();g.font='800 3.6px Nunito, sans-serif';g.textAlign='center';const w=n.length*2+3;g.fillStyle='rgba(30,30,44,.8)';g.fillRect(x+8-w/2,y+18,w,4.6);g.fillStyle='#fff';g.fillText(n,x+8,y+21.6);g.restore()}
 }
 function draw(){
   const H=V.H;
@@ -223,6 +227,10 @@ function draw(){
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const x=c*TS,y=oy+r*TS,ch=MAP[r][c];
     if(ch==='.'||ch==='1'||ch==='2'){R(x,y,TS,TS,(c+r)%2?'#f0e0c0':'#e4d0a8')}
     else drawStation(ch,x,y,stations[c+','+r])}
+  // nombres de cada lugar de la cocina
+  g.save();g.font='800 4px Nunito, sans-serif';g.textAlign='center';
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const n=SNAME[MAP[r][c]];if(!n)continue;const x=c*TS+TS/2,y=oy+r*TS+TS-1;const w=Math.min(TS,n.length*2.3+3);g.fillStyle='rgba(30,30,44,.72)';g.fillRect(x-w/2,y-5,w,5);g.fillStyle='#fff';g.fillText(n,x,y-1.2)}
+  g.restore();
   PX.xmas.lights(g,0,oy-2,W,T,5);
   // alfombra / mesitas
   R(1,oy+7*TS+2,18,TS*3-4,'#c89050');R(1,oy+7*TS+2,18,2,'#8a5a2c');
@@ -233,6 +241,7 @@ function draw(){
   legos.forEach(l=>g.drawImage(IC.lego,l.c*TS+6,oy+l.r*TS+6+(l.t<.3?-Math.round((.3-l.t)*20):0)));
   // niños
   kids.forEach(k=>{const x=k.c*TS,y=oy+k.r*TS,cry=k.cry>0||k.orders.some(o=>o.t/o.max<.25);
+    {g.save();g.font='800 4px Nunito, sans-serif';g.textAlign='center';const n=k.id==='peque'?'EL MAYOR':'LA GUAGUA',lw=n.length*2.4+4,lx=Math.max(lw/2+1,Math.min(W-lw/2-1,x+10));g.fillStyle='rgba(30,30,44,.72)';g.fillRect(lx-lw/2,y+TS,lw,5);g.fillStyle='#fff';g.fillText(n,lx,y+TS+3.8);g.restore()}
     if(k.id==='peque'){g.drawImage(cry?pequeCry:pequeImg,x+5,y+2+(cry&&Math.floor(T*8)%2?1:0));R(x+2,y+14,16,4,'#8a5a2c')}
     else{R(x+3,y+2,14,16,'#303040');R(x+4,y+3,12,14,'#f8f8f8');g.drawImage(cry?babyCry:babyImg,x+5,y+4+(cry&&Math.floor(T*8)%2?1:0));R(x+2,y+13,16,3,'#e04848')}
     k.orders.forEach((o,i)=>{const bx=k.id==='peque'?22+i*18:W-40-i*18;bubble(bx,y-14,o)});

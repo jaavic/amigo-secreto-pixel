@@ -289,3 +289,25 @@ textarea{resize:vertical;min-height:90px;font-family:inherit;line-height:1.35}
 
 .firsttime{display:flex;flex-direction:column;gap:8px;border-top:2px dashed var(--line);padding-top:12px}
 #spUser{opacity:.7}
+
+/* ===== Nochebuena: animación que bloquea la pantalla ===== */
+#cine{position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 40%,#2a1f3d,#0e0a16 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;touch-action:none;user-select:none;-webkit-user-select:none}
+#cine[hidden]{display:none}
+#cine.in{animation:cineIn 1s ease both}
+#cine.out{animation:cineOut 1.2s ease both}
+@keyframes cineIn{from{opacity:0}to{opacity:1}}
+@keyframes cineOut{from{opacity:1}to{opacity:0}}
+#cineCv{width:min(96vw,560px);height:auto;aspect-ratio:200/164;border-radius:18px;box-shadow:0 0 0 3px #f2c14a55,0 20px 60px #0008;image-rendering:pixelated;pointer-events:none}
+.cine-cap{font:700 22px var(--h);color:#fff4d6;text-align:center;text-shadow:0 2px 0 #0006;min-height:1.3em;letter-spacing:.3px}
+.cine-sub{font:600 14px var(--b);color:#e8dcc8;opacity:.85;text-align:center;min-height:1.2em}
+.cine-cap.pop{animation:capPop .7s ease both}
+@keyframes capPop{0%{opacity:0;transform:translateY(8px) scale(.96)}100%{opacity:1;transform:none}}
+.motto .row input{flex:1}
+.preview{border:2px dashed #c9a24a;background:#fff8e6}
+.gtop{display:grid;gap:10px}
+.gtop .g{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center}
+.gtop .g canvas{width:56px;height:40px;image-rendering:pixelated;border-radius:8px}
+.gtop ol{margin:0;padding:0;list-style:none;font-size:14px}
+.gtop li{display:flex;justify-content:space-between;gap:8px;padding:1px 0}
+.gtop li b{font-family:var(--h)}
+.gtop li small{color:var(--muted)}

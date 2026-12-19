@@ -34,6 +34,7 @@ const FX=(()=>{
   // Villancicos clásicos en lista aleatoria (js/carols.js)
   let carol=null;
   function startMusic(){if(!ac||!window.Carols)return;if(!carol)carol=Carols.player(ac,musicG);carol.start()}
+  function playSong(id){if(!music||!ac||!window.Carols)return;if(!carol)carol=Carols.player(ac,musicG);carol.stop();carol.start(id)}
   function stopMusic(){if(carol)carol.stop()}
   function toggleMusic(){init();music=!music;try{localStorage.setItem('asp_music',music?'1':'0')}catch(e){}music?startMusic():stopMusic();return music}
   function toggleMute(){init();muted=!muted;if(master)master.gain.value=muted?0:.4;try{localStorage.setItem('asp_mute',muted?'1':'0')}catch(e){}return muted}
@@ -58,5 +59,5 @@ const FX=(()=>{
   function count(el,to,dur=900){const from=+el.dataset.v||0;el.dataset.v=to;if(reduce||from===to){el.textContent=to;return}
     const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/dur),v=Math.round(from+(to-from)*(1-Math.pow(1-k,3)));el.textContent=v;if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 
-  return{init,S,toggleMusic,toggleMute,pauseMusic,confetti,count,get muted(){return muted},get music(){return music},sleep:ms=>new Promise(r=>setTimeout(r,reduce?Math.min(ms,150):ms))};
+  return{init,S,playSong,toggleMusic,toggleMute,pauseMusic,confetti,count,get muted(){return muted},get music(){return music},sleep:ms=>new Promise(r=>setTimeout(r,reduce?Math.min(ms,150):ms))};
 })();
