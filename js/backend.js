@@ -99,8 +99,8 @@ function Demo(){
     async logout(){me=null;try{sessionStorage.removeItem('asp2_demo_me');localStorage.removeItem('asp2_demo_me')}catch(e){}},
     client:()=>null,
     async loadHome(){try{return JSON.parse(localStorage.getItem('asp_home_demo')||'[]')}catch(e){return[]}},
-    async placeHome(it){need();const l=await this.loadHome();const uid=me+':'+it.item;const i=l.findIndex(q=>q.uid===uid);const row={uid,owner:me,item:it.item,x:it.x,y:it.y,flip:!!it.flip};if(i>=0)l[i]=row;else l.push(row);localStorage.setItem('asp_home_demo',JSON.stringify(l))},
-    async removeHome(item){need();const l=(await this.loadHome()).filter(q=>q.uid!==me+':'+item);localStorage.setItem('asp_home_demo',JSON.stringify(l))},
+    async placeHome(it){need();const l=await this.loadHome();const uid=(it.item==='punta'?'todos':me)+':'+it.item;const i=l.findIndex(q=>q.uid===uid);const row={uid,owner:me,item:it.item,x:it.x,y:it.y,flip:!!it.flip};if(i>=0)l[i]=row;else l.push(row);localStorage.setItem('asp_home_demo',JSON.stringify(l))},
+    async removeHome(item){need();const l=(await this.loadHome()).filter(q=>q.uid!==(item==='punta'?'todos':me)+':'+item);localStorage.setItem('asp_home_demo',JSON.stringify(l))},
     onAuth(){},
     async load(){
       const vis=db.scores.filter(s=>s.player_id===me||db.challenges.find(c=>c.id===s.challenge_id)?.status==='done');

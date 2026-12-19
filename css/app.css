@@ -76,7 +76,7 @@ main{max-width:640px;margin:0 auto;padding:16px 14px 140px}
 
 /* --- escena --- */
 .scenecard{position:relative;padding:0;overflow:hidden;background:var(--sky)}
-.scene{display:block;width:100%;aspect-ratio:200/164;cursor:pointer;touch-action:manipulation}
+.scene{display:block;width:100%;aspect-ratio:200/164;cursor:pointer;touch-action:pan-y}
 .hello{position:absolute;left:12px;top:8px;font:700 20px/1 var(--h);color:var(--wine);text-shadow:2px 2px 0 #fff,-2px -2px 0 #fff,2px -2px 0 #fff,-2px 2px 0 #fff;pointer-events:none;animation:rise .6s .2s both}
 .sign{position:absolute;right:8px;top:6px;background:#8a5a30;border:2px solid #5a3818;border-radius:8px;padding:2px 8px;text-align:center;color:#fff3d0;pointer-events:none;box-shadow:0 3px 0 rgba(0,0,0,.2);animation:swing 3s ease-in-out infinite;transform-origin:top center}
 .sign b{display:block;font:700 18px/1 var(--h);color:#ffd860}.sign span{font:700 10px var(--b)}
@@ -329,7 +329,7 @@ textarea{resize:vertical;min-height:90px;font-family:inherit;line-height:1.35}
 .stools button{width:30px;height:30px;border-radius:9px;font-size:15px;padding:0}
 .emotes{position:absolute;left:44px;top:40px;display:grid;gap:4px;background:rgba(255,253,248,.96);border:2px solid var(--line);border-radius:12px;padding:6px;z-index:3}
 .emotes button{border:0;background:#f6efe2;border-radius:8px;padding:6px 10px;font:700 13px var(--b);text-align:left;cursor:pointer}
-.worldBtn{position:absolute;right:8px;bottom:58px;border:0;border-radius:999px;padding:6px 12px;font:800 12px var(--b);color:#fff;background:linear-gradient(90deg,#2c6e3a,#3d9a4c);box-shadow:0 3px 0 #1c4e28;cursor:pointer;animation:nudge 1.6s ease-in-out infinite}
+.worldBtn{display:none;border:0;border-radius:999px;padding:6px 12px;font:800 12px var(--b);color:#fff;background:linear-gradient(90deg,#2c6e3a,#3d9a4c);box-shadow:0 3px 0 #1c4e28;cursor:pointer;animation:nudge 1.6s ease-in-out infinite}
 .worldBtn b{display:inline-block;animation:arrow 1s ease-in-out infinite}
 @keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(3px)}}
 @keyframes arrow{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
@@ -337,7 +337,7 @@ textarea{resize:vertical;min-height:90px;font-family:inherit;line-height:1.35}
 .scene.slideOutR{animation:slideOutR .32s ease-in both}.scene.slideInL{animation:slideInL .38s ease-out both}
 @keyframes slideOut{to{transform:translateX(-100%);opacity:.3}}@keyframes slideIn{from{transform:translateX(100%);opacity:.3}to{transform:none;opacity:1}}
 @keyframes slideOutR{to{transform:translateX(100%);opacity:.3}}@keyframes slideInL{from{transform:translateX(-100%);opacity:.3}to{transform:none;opacity:1}}
-.chatbar{display:flex;gap:8px;margin:8px 0 0}.chatbar input{flex:1}
+.chatbar{position:absolute;left:46px;right:8px;top:40px;z-index:4;display:flex;gap:6px;background:rgba(255,253,248,.96);border:2px solid var(--line);border-radius:12px;padding:6px}.chatbar[hidden]{display:none}.chatbar input{flex:1;min-width:0}
 .livebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 2px 0;font:700 12px var(--b);color:var(--muted)}
 .livebar .chip{background:#fffdf8;border:2px solid var(--line);border-radius:999px;padding:3px 9px;display:inline-flex;gap:5px;align-items:center}
 .livebar .dot{width:8px;height:8px;border-radius:50%;background:#30c050;box-shadow:0 0 0 2px #30c05033}
@@ -347,3 +347,26 @@ textarea{resize:vertical;min-height:90px;font-family:inherit;line-height:1.35}
 .inv.placed{background:#eef6ea;border-color:#9cc88c}.inv.placed small{color:#2c6e3a}
 .inv.sel{outline:3px solid #f2c14a}
 .inv small{font-size:10px;color:var(--muted)}
+
+/* joystick deslizante */
+.joy{pointer-events:auto;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle,rgba(30,30,44,.25),rgba(30,30,44,.5));border:2px solid rgba(255,255,255,.55);position:relative;touch-action:none;margin-bottom:2px}
+.joy .knob{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffff,#d8d0c4);box-shadow:0 2px 0 rgba(0,0,0,.25);transition:transform .12s ease-out;pointer-events:none}
+.joy.on .knob{transition:none;background:radial-gradient(circle at 35% 30%,#ffffff,#9cd8a8)}
+/* indicador de deslizar bajo la escena */
+.swipehint{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 0;font:800 12px var(--b);color:var(--muted)}
+.swipehint .dots{display:inline-flex;gap:5px}.swipehint .dots i{width:8px;height:8px;border-radius:50%;background:#d8ccb4}.swipehint .dots i.on{background:var(--green);width:18px;border-radius:5px}
+.swipehint .hand{display:inline-block;animation:swipeHand 1.8s ease-in-out infinite}
+@keyframes swipeHand{0%,100%{transform:translateX(-8px)}50%{transform:translateX(8px)}}
+.scene.drag{transition:none}
+/* pantalla completa */
+.scenecard.fs{position:fixed;inset:0;z-index:600;border-radius:0;margin:0;background:#101018;display:flex;align-items:center;justify-content:center;border:0}
+.scenecard.fs .scene{width:min(100vw,calc(100dvh*200/164));height:auto}
+.scenecard.fs .joy{width:96px;height:96px}.scenecard.fs .joy .knob{width:42px;height:42px;margin:-21px 0 0 -21px}
+.scenecard.fs .abtn button{width:54px;height:54px;font-size:22px}
+.scenecard.fs .ctrl{bottom:max(12px,env(safe-area-inset-bottom));padding:0 max(14px,env(safe-area-inset-left))}
+.scenecard.fs .stools{top:max(12px,env(safe-area-inset-top))}
+.scenecard.fs .hello,.scenecard.fs .sign{display:none}
+body.fsOn{overflow:hidden}
+.invseg{margin:4px 0 8px}
+.treeprog{font:800 13px var(--b);color:var(--green);margin:0 0 6px}
+.invseg button{font-size:12px;padding:8px 2px}

@@ -333,7 +333,7 @@ const Scene=(()=>{
       at(t,()=>{scripted=false;lightMode=0;cine.onDone&&cine.onDone()});
     }
     // ----- en vivo -----
-    function clampPos(id,x,y){const it=HOME.I[id];if(!it)return{x,y};
+    function clampPos(id,x,y){const it=HOME.I[id];if(!it)return{x,y};if(it.l==='orn')return HOME.clampOrn(id,x,y);
       if(it.l==='wall'){const Wl=HOME.WALL;return{x:Math.max(Wl.x0+it.w/2,Math.min(Wl.x1-it.w/2,x)),y:Math.max(Wl.y0+it.h,Math.min(Wl.y1,y))}}
       return{x:Math.max(2+it.w/2,Math.min(198-it.w/2,x)),y:Math.max(GY0-2,Math.min(GY1+4,y))}}
     function validPos(){return true}
@@ -447,7 +447,9 @@ const Scene=(()=>{
       const b=BGH();if(b)g.drawImage(b,0,0);
       g.fillStyle='rgba(255,255,255,.85)';for(let i=0;i<26;i++){const x=100+((i*37+T*6*(1+i%3))%100),y=((i*53)+T*14*(1+i%2))%112;g.fillRect(Math.round(x),Math.round(y),1,1)}
       if(window.HOME)homeItems.filter(it=>HOME.I[it.item]&&HOME.I[it.item].l==='wall').forEach(it=>HOME.draw(g,it.item,it.x,it.y,T,it.flip));
-      if(window.HOME)homeItems.filter(it=>HOME.I[it.item]&&HOME.I[it.item].flat).forEach(it=>HOME.draw(g,it.item,it.x,it.y,T,it.flip));
+      if(window.HOME){const TR=HOME.TREE;for(let i=0;i<10;i++){const k=(i*0.37+T*.25)%1,y=TR.top+12+((i*29)%90);const hw=2+(y-TR.top)/(TR.base-TR.top)*28-3;const x=TR.x+Math.sin(i*7.3)*hw;if(Math.sin(T*3+i*2)>.6){g.fillStyle='#fff8d0';g.fillRect(Math.round(x),Math.round(y),1,1)}}
+        homeItems.filter(it=>HOME.I[it.item]&&HOME.I[it.item].l==='orn').forEach(it=>HOME.draw(g,it.item,it.x,it.y,T,it.flip));
+        homeItems.filter(it=>HOME.I[it.item]&&HOME.I[it.item].flat).forEach(it=>HOME.draw(g,it.item,it.x,it.y,T,it.flip))}
     }
     function draw(){
       g.setTransform(S,0,0,S,0,0);g.imageSmoothingEnabled=false;
@@ -520,7 +522,11 @@ const Scene=(()=>{
     raf=requestAnimationFrame(loop);
     const io=new IntersectionObserver(e=>{vis=e[0].isIntersecting});io.observe(cv);
     cv.addEventListener('pointermove',e=>{if(!placing)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;const it=HOME.I[placing.id];ghost=clampPos(placing.id,Math.round(x/2)*2,Math.round(y/2)*2+it.h/2)});
-    cv.addEventListener('pointerdown',e=>{
+    // un toque cuenta solo si el dedo casi no se movió (así deslizar no mueve al personaje)
+    let down=null;
+    cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()}});
+    cv.addEventListener('pointerup',e=>{
+      if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y);down=null;if(moved>12)return;
       const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
       // mascotas
       if(scripted)return;

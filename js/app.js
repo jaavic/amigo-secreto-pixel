@@ -532,17 +532,30 @@ function renderLiveBar(){
   const sc=[[me,mySnow],...on.map(id=>[id,peers[id].snow||0])].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
   $('liveBar').innerHTML=`<span class="chip"><i class="dot"></i>${on.length?'En línea: Tú, '+on.map(id=>esc(P(id).name)+where(id)).join(', '):'Ahora estás solo/a en línea'}</span>${sc.length?`<span class="chip">❄️ Bolas de hoy: ${sc.map(([id,n])=>(id===me?'Tú':esc(P(id).name))+' '+n).join(' · ')}</span>`:''}`;
 }
-// controles tipo consola
-(()=>{const dirs={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]},held=new Set();
-  const upd=()=>{let x=0,y=0;held.forEach(d=>{x+=dirs[d][0];y+=dirs[d][1]});scene&&scene.joy(x,y)};
-  $('pad').querySelectorAll('button').forEach(b=>{const d=b.dataset.d;
-    b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}held.add(d);b.classList.add('on');upd()});
-    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>{held.delete(d);b.classList.remove('on');upd()}));
-    b.addEventListener('contextmenu',e=>e.preventDefault())});
-  const K={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r'};
-  addEventListener('keydown',e=>{if(tab!=='inicio'||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;if(K[e.key]){e.preventDefault();held.add(K[e.key]);upd()}else if(e.key===' '){e.preventDefault();$('bSnow').click()}});
-  addEventListener('keyup',e=>{if(K[e.key]){held.delete(K[e.key]);upd()}});
+// controles tipo consola: joystick deslizante
+(()=>{const base=$('joy'),knob=$('knob');let pid=null;const R=()=>base.getBoundingClientRect().width*.37;
+  const set=(dx,dy)=>{const r=R(),d=Math.hypot(dx,dy),k=d>r?r/d:1;dx*=k;dy*=k;knob.style.transform=`translate(${dx}px,${dy}px)`;let x=dx/r,y=dy/r;if(Math.hypot(x,y)<.22){x=0;y=0}scene&&scene.joy(x,y)};
+  const center=e=>{const b=base.getBoundingClientRect();return[e.clientX-(b.left+b.width/2),e.clientY-(b.top+b.height/2)]};
+  base.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();pid=e.pointerId;try{base.setPointerCapture(pid)}catch(_){}base.classList.add('on');set(...center(e))});
+  base.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;e.preventDefault();set(...center(e))});
+  const end=e=>{if(e.pointerId!==pid)return;pid=null;base.classList.remove('on');knob.style.transform='';scene&&scene.joy(0,0)};
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>base.addEventListener(ev,end));
+  base.addEventListener('contextmenu',e=>e.preventDefault());
+  const K={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]},held=new Set();
+  const upd=()=>{let x=0,y=0;held.forEach(k=>{x+=K[k][0];y+=K[k][1]});scene&&scene.joy(x,y)};
+  addEventListener('keydown',e=>{if(tab!=='inicio'||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;if(K[e.key]){e.preventDefault();held.add(e.key);upd()}else if(e.key===' '){e.preventDefault();$('bSnow').click()}});
+  addEventListener('keyup',e=>{if(K[e.key]){held.delete(e.key);upd()}});
 })();
+// pantalla completa de la escena
+let fsHome=null;
+function setFull(on){const card=$('scene').closest('.scenecard');
+  // se mueve la escena directo al <body> para que ocupe toda la pantalla aunque la pestaña tenga animaciones
+  if(on&&!fsHome){fsHome=document.createElement('div');fsHome.id='fsHome';card.parentNode.insertBefore(fsHome,card);document.body.appendChild(card)}
+  if(!on&&fsHome){fsHome.parentNode.insertBefore(card,fsHome);fsHome.remove();fsHome=null}
+  card.classList.toggle('fs',on);document.body.classList.toggle('fsOn',on);$('bFull').textContent=on?'✕':'⛶';
+  try{if(on&&card.requestFullscreen&&!document.fullscreenElement)card.requestFullscreen().catch(()=>{});if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
+$('bFull').onclick=()=>setFull(!$('scene').closest('.scenecard').classList.contains('fs'));
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('scene').closest('.scenecard').classList.contains('fs'))setFull(false)});
 $('bSnow').onclick=()=>{if(!scene)return;const to=scene.act('snow');if(to){mySnow++;ls.set(snowKey(),mySnow);Live.send({t:'snow',w:world,to,snow:mySnow});renderLiveBar()}else toast('No hay nadie a quien lanzarle ❄️')};
 $('bJump').onclick=()=>{if(!scene)return;scene.act('jump');Live.send({t:'act',w:world,a:'jump'})};
 $('bEmote').onclick=()=>{$('emotes').hidden=!$('emotes').hidden};
@@ -551,31 +564,38 @@ $('bChat').onclick=()=>{$('chatBar').hidden=!$('chatBar').hidden;if(!$('chatBar'
 $('chatBar').onsubmit=e=>{e.preventDefault();const t=$('chatIn').value.trim().slice(0,40);if(!t||!scene)return;scene.say(me,t,3.4);Live.send({t:'say',w:world,text:t});$('chatIn').value='';$('chatBar').hidden=true};
 $('bPad').onclick=()=>{$('ctrl').classList.toggle('off');ls.set('asp_pad',$('ctrl').classList.contains('off')?'0':'1')};
 // cambiar de mundo: plaza <-> casa y patio
-function setWorld(w){if(w===world||!scene||cineOn)return;const cv=$('scene'),fwd=w==='home';
+function setWorld(w,left){if(w===world||!scene||cineOn)return;const cv=$('scene'),fwd=left!=null?left:w==='home';
   scene.cancelPlacing();placingId=null;$('emotes').hidden=true;cv.classList.add(fwd?'slideOut':'slideOutR');FX.S.tab&&FX.S.tab();
   setTimeout(()=>{world=w;scene.setPlace(placeFor());for(const id in peers)if(peers[id].w!==world)scene.netPos(id,0,0,0,false);
     cv.classList.remove('slideOut','slideOutR');cv.classList.add(fwd?'slideIn':'slideInL');setTimeout(()=>cv.classList.remove('slideIn','slideInL'),420);
     renderWorld();if(world==='home')loadHome();lastMe={};Live.send({t:'hb',w:world,snow:mySnow});renderLiveBar()},320)}
-function renderWorld(){$('worldBtn').innerHTML=world==='home'?'<b>←</b> <span>Volver a la plaza</span>':'<span>¡Desliza hacia la derecha! Casa y patio</span> <b>→</b>';$('homeInv').hidden=world!=='home';$('hello').hidden=world==='home';resetInvHelp();renderInv()}
-$('worldBtn').onclick=()=>setWorld(world==='home'?'plaza':'home');
-(()=>{let sx=0,sy=0,st=0;const cv=$('scene');
-  cv.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now()},{passive:true});
-  cv.addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Date.now()-st<600&&Math.abs(dx)>70&&Math.abs(dy)<45){if(dx>0&&world==='plaza')setWorld('home');else if(dx<0&&world==='home')setWorld('plaza')}},{passive:true});
+function renderWorld(){document.querySelector('.scenecard .sign').hidden=world==='home';$('swipeHint').innerHTML=`<span class="hand">👆</span> Desliza con el dedo sobre la escena para ir a ${world==='home'?'<b>la Plaza</b>':'<b>la Casa y patio</b>'} <span class="dots"><i class="${world==='plaza'?'on':''}"></i><i class="${world==='home'?'on':''}"></i></span>`;$('homeInv').hidden=world!=='home';$('hello').hidden=world==='home';resetInvHelp();renderInv()}
+(()=>{const cv=$('scene');let s=null;
+  cv.addEventListener('pointerdown',e=>{if(cineOn||(scene&&scene.placing))return;s={x:e.clientX,y:e.clientY,t:Date.now(),drag:false}});
+  cv.addEventListener('pointermove',e=>{if(!s)return;const dx=e.clientX-s.x,dy=e.clientY-s.y;if(!s.drag&&Math.abs(dx)>14&&Math.abs(dx)>Math.abs(dy)*1.3)s.drag=true;
+    if(s.drag){cv.classList.add('drag');cv.style.transform=`translateX(${dx*.6}px)`;cv.style.opacity=String(1-Math.min(.5,Math.abs(dx)/600))}});
+  const end=e=>{if(!s)return;const dx=e.clientX-s.x,was=s.drag;s=null;cv.classList.remove('drag');cv.style.transform='';cv.style.opacity='';
+    if(was&&Math.abs(dx)>60)setWorld(world==='home'?'plaza':'home',dx<0)};
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);cv.addEventListener('pointerleave',e=>{if(s&&s.drag)end(e)});
 })();
 // casa y patio: objetos para decorar
 async function loadHome(){try{homeList=await Backend.loadHome()}catch(e){homeList=[]}scene&&scene.setHome(homeList);renderInv()}
-function resetInvHelp(){$('invHelp').textContent='Toca un objeto y después toca el lugar de la casa o del patio donde quieres ponerlo. Los cuadros van en la pared de la casa.';$('placeCancel').hidden=true}
-function renderInv(){if(world!=='home'||!window.HOME)return;const mine=HOME.OWN(me);
-  $('invGrid').innerHTML=mine.map(id=>{const pl=homeList.some(h=>h.owner===me&&h.item===id);return`<button class="inv${pl?' placed':''}${placingId===id?' sel':''}" data-i="${id}"><canvas width="44" height="44"></canvas>${esc(HOME.I[id].n)}<small>${pl?'✓ Puesto':HOME.I[id].l==='wall'?'Para la pared':'Para el piso'}</small></button>`}).join('');
+function resetInvHelp(){$('invHelp').textContent='Toca un objeto y después toca el lugar donde lo quieres. Los cuadros van en la pared de la casa y los adornos, en el gran árbol del patio.';$('placeCancel').hidden=true}
+let invCat='xmas';
+$('invSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;invCat=b.dataset.c;$('invSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderInv()};
+function renderInv(){if(world!=='home'||!window.HOME)return;const mine=HOME.OWN(me,invCat);
+  const orn=homeList.filter(h=>HOME.I[h.item]&&HOME.I[h.item].l==='orn'),totalOrn=Object.values(HOME.I).filter(v=>v.l==='orn').reduce((a,v)=>a+(v.o==='*'?1:1),0);
+  $('treeProg').textContent=`🎄 Árbol entre todos: ${orn.length} de ${totalOrn} adornos puestos`+(orn.some(h=>h.item==='punta')?' · ⭐ ¡ya tiene estrella!':'');
+  $('invGrid').innerHTML=mine.map(id=>{const pl=homeList.some(h=>(h.owner===me||id==='punta')&&h.item===id);return`<button class="inv${pl?' placed':''}${placingId===id?' sel':''}" data-i="${id}"><canvas width="44" height="44"></canvas>${esc(HOME.I[id].n)}<small>${pl?'✓ Puesto':HOME.I[id].l==='wall'?'Para la pared':HOME.I[id].l==='orn'?'Para el árbol':'Para el piso'}</small></button>`}).join('');
   $('invGrid').querySelectorAll('canvas').forEach((cv,i)=>HOME.icon(cv,mine[i]))}
 $('invGrid').onclick=e=>{const b=e.target.closest('.inv');if(b)startPlace(b.dataset.i)};
 function startPlace(id){if(!scene)return;placingId=id;renderInv();$('placeCancel').hidden=false;
-  $('invHelp').textContent='👉 Ahora toca la escena donde quieres poner: '+HOME.I[id].n+(HOME.I[id].l==='wall'?' (va en la pared de la casa)':'');
+  $('invHelp').textContent='👉 Ahora toca la escena donde quieres poner: '+HOME.I[id].n+(HOME.I[id].l==='wall'?' (va en la pared de la casa)':HOME.I[id].l==='orn'?' (va en el gran árbol del patio)':'');
   $('scene').scrollIntoView({behavior:'smooth',block:'center'});
   scene.startPlacing(id,async(x,y)=>{placingId=null;try{await Backend.placeHome({item:id,x:Math.round(x),y:Math.round(y)});FX.S.coin&&FX.S.coin();FX.confetti&&FX.confetti(30,.5,.3);Live.send({t:'home'});await loadHome()}catch(er){toast(er.message,'bad')}resetInvHelp();renderInv()})}
 $('placeCancel').onclick=()=>{scene&&scene.cancelPlacing();placingId=null;resetInvHelp();renderInv()};
 async function itemTap(it){const d=HOME.I[it.item];if(!d)return;
-  if(it.owner!==me){toast(`${d.n} · lo puso ${P(it.owner).name}`);return}
+  if(it.owner!==me&&it.item!=='punta'){toast(`${d.n} · lo puso ${P(it.owner).name}`);return}
   const i=await modal(d.n,'<p class="muted">¿Qué quieres hacer con este objeto?</p>',[['Moverlo',''],['Guardarlo','ghost'],['Nada','ghost']]);
   if(i===0)startPlace(it.item);
   else if(i===1){try{await Backend.removeHome(it.item);Live.send({t:'home'});await loadHome();toast('Guardado en tus cosas')}catch(er){toast(er.message,'bad')}}}
