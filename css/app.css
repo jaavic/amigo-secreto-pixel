@@ -391,3 +391,6 @@ body.fsOn{overflow:hidden}
 .newitems .inv{padding:5px 3px;font-size:10px}
 #santaTh{width:72px;height:52px;border-radius:10px;image-rendering:pixelated;flex:none}
 .santa .btn{width:100%;margin-top:6px}
+
+.santa .xg+.xg{border-top:2px dashed var(--line);margin-top:12px;padding-top:12px}
+.santa canvas[data-x]{width:72px;height:52px;border-radius:10px;image-rendering:pixelated;flex:none}

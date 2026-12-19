@@ -24,6 +24,7 @@ begin
   if not contest_open() then return 0; end if;
   case p_kind
     when 'santa' then pts:=greatest(0,least(20,coalesce(p_pts,0))); per_day:=3;
+    when 'calor' then pts:=greatest(0,least(20,coalesce(p_pts,0))); per_day:=3;
     when 'visita' then pts:=5; per_day:=1;
     when 'racha' then per_day:=1;
     when 'adviento' then per_day:=1;
@@ -38,7 +39,7 @@ begin
   if uniq and exists(select 1 from bonus_points where player_id=pid and kind=p_kind and ref=p_ref) then return 0; end if;
   select count(*) into n from bonus_points where player_id=pid and kind=p_kind and day=d and pts>0;
   if n>=per_day then
-    if p_kind='santa' then insert into bonus_points(player_id,day,kind,ref,pts) values(pid,d,p_kind,p_ref,0); end if; -- se guarda el récord igual
+    if p_kind in ('santa','calor') then insert into bonus_points(player_id,day,kind,ref,pts) values(pid,d,p_kind,p_ref,0); end if; -- se guarda el récord igual
     return 0;
   end if;
   if p_kind='adviento' then
