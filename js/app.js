@@ -121,7 +121,7 @@ async function startNow(){
     if(r.needPass){$('spUser').value=r.email||'';show('vSetPass');setTimeout(()=>$('spPass').focus(),100);return}
     me=r.me;if(loginScene){loginScene.destroy();loginScene=null}
     show('vHome');await Backend.forfeitStale();await Backend.claimGifts();await refresh(true);freshStart();route();
-    scene=Scene.create($('scene'),{place:isXmas()?'in':'out',getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),meId:me,intro:!ls.get('asp_intro_'+me),onTap:tapActor,eggKey:'asp_egg_'+me,onEgg:first=>{FX.confetti(160,.5,.2);if(first)toast('✨ ¡Descubriste el secreto de las nubes! '+(EGG_COMPETE.includes(me)?'Anótalo en el desafío principal':'Cuéntalo en el desafío principal (tú juegas por diversión)'),'good',5000)}});
+    scene=Scene.create($('scene'),{place:isXmas()?'in':'out',getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),meId:me,intro:!ls.get('asp_intro_'+me),onTap:tapActor,eggKey:'asp_egg_'+me,onEgg:(first,src)=>{FX.confetti(160,.5,.2);if(!first)return;if(src==='window')toast('💛 Descubriste el secreto de Nochebuena: ¡nuestras mascotas están aquí! (es un regalo, no da puntos)','good',6000);else toast('✨ ¡Descubriste el secreto de las nubes! '+(EGG_COMPETE.includes(me)?'Anótalo en el desafío principal':'Cuéntalo en el desafío principal (tú juegas por diversión)'),'good',5000)}});
     ls.set('asp_intro_'+me,'1');
     Backend.onChange(debounce(()=>{if(!ctx)refresh()},800));
     setInterval(()=>{if(!ctx)refresh()},45000);

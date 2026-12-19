@@ -164,7 +164,7 @@ const Scene=(()=>{
     let found=false,lastTap=0;const seenBefore=()=>{try{return!!(eggKey&&localStorage.getItem(eggKey))}catch(e){return false}};
     let stage=0,weather=0,glow=0,talkT=6,gTalkT=5;
     // interior / Nochebuena
-    let place=place0==='in'?'in':'out',reveal=0,winStage=0,winTap=0,lightMode=0,fireBoost=0,dusk=0,duskTo=0,fade=0,fadeTo=0,warm=0,seeT=rnd(10,16),shimT=rnd(5,9),doorGlow=0;
+    let place=place0==='in'?'in':'out',reveal=0,winStage=0,winTap=0,winFlash=0,lightMode=0,fireBoost=0,dusk=0,duskTo=0,fade=0,fadeTo=0,warm=0,seeT=rnd(10,16),shimT=rnd(5,9),doorGlow=0;
     const sparks=[],golds=[],winFlakes=Array.from({length:26},()=>({x:Math.random()*IN.win.w,y:Math.random()*IN.win.h,v:rnd(5,10)}));
     const gifts=GIFTS.map(x=>({...x,hop:0})),stocks=STOCK.map(x=>({...x,sw:0}));
     let scripted=false,script=[],scriptT=0;
@@ -268,8 +268,10 @@ const Scene=(()=>{
       S_()?.sparkle?.();const now=performance.now();
       if(winStage>0&&now-winTap>2500)winStage=0;winTap=now;
       if(reveal>0){reveal=Math.max(reveal,8);return}
-      winStage++;
-      if(winStage>=4){winStage=0;reveal=16;warm=1;const first=!seenBefore();found=true;try{eggKey&&localStorage.setItem(eggKey,'1')}catch(e){}onEgg&&onEgg(first);S_()?.fanfare?.();
+      winStage++;winFlash=1;
+      {const w=IN.win;shimmer(w.x+w.w/2,w.y+w.h/2,3+winStage*3);const me=actors.get(meId);
+        if(me&&winStage<4)say(me,['','¿Y eso? 👀','La ventana está brillando…','¡Algo está pasando! ✨'][winStage],1.8)}
+      if(winStage>=4){winStage=0;reveal=16;warm=1;let first=true;try{first=!localStorage.getItem((eggKey||'asp_egg')+'_win');localStorage.setItem((eggKey||'asp_egg')+'_win','1')}catch(e){}onEgg&&onEgg(first,'window');S_()?.fanfare?.();
         pets.filter(p=>p.heaven).forEach(p=>{const h=HIN[p.id];p.x=h[0];p.y=h[1];p.tx=p.x;p.ty=p.y;p.t=rnd(2,4);shimmer(p.x,p.y-5,10)});
         setTimeout(()=>say(P('albert'),'¡Aquí estamos, siempre con ustedes! 💛',3.4),700);
         setTimeout(()=>{const b=P('bianca');if(b&&!b.gone)say(b,'¡GUAU! ¡Lo sabía! 🐾',2.6)},2000);
@@ -331,7 +333,7 @@ const Scene=(()=>{
     function step(dt){
       if(scripted){scriptT+=dt;while(script.length&&script[0].t<=scriptT)script.shift().fn()}
       dusk+=(duskTo-dusk)*Math.min(1,dt*1.1);fade+=(fadeTo-fade)*Math.min(1,dt*3.2);warm=Math.max(0,warm-dt*.3);doorGlow=Math.max(0,doorGlow-dt);
-      reveal=Math.max(0,reveal-dt);fireBoost=Math.max(0,fireBoost-dt*.4);
+      reveal=Math.max(0,reveal-dt);winFlash=Math.max(0,winFlash-dt*2.5);fireBoost=Math.max(0,fireBoost-dt*.4);
       gifts.forEach(x=>x.hop=Math.max(0,x.hop-dt));stocks.forEach(x=>x.sw*=Math.pow(.2,dt));
       for(const f of winFlakes){f.y+=f.v*dt*(winStage>0?2.2:1);f.x+=Math.sin(T+f.v)*dt*3;if(f.y>IN.win.h){f.y=-1;f.x=Math.random()*IN.win.w}}
       for(const q of golds.slice()){q.t-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy*=.98;if(q.t<=0)golds.splice(golds.indexOf(q),1)}
@@ -374,14 +376,20 @@ const Scene=(()=>{
       g.drawImage(BGIN(),0,0);
       const w=IN.win;g.save();g.beginPath();g.rect(w.x,w.y,w.w,w.h);g.clip();
       const gr=g.createLinearGradient(0,w.y,0,w.y+w.h);gr.addColorStop(0,'#0e1838');gr.addColorStop(1,'#2c4272');g.fillStyle=gr;g.fillRect(w.x,w.y,w.w,w.h);
+      const ws=(winStage>0&&performance.now()-winTap<2600)?winStage:0;
       if(reveal>0){g.fillStyle=`rgba(255,226,150,${Math.min(.5,reveal*.08)})`;g.fillRect(w.x,w.y,w.w,w.h)}
+      if(ws>0){g.fillStyle=`rgba(255,226,150,${.08*ws+.05*Math.sin(T*6)})`;g.fillRect(w.x,w.y,w.w,w.h)}
       for(let i=0;i<9;i++){g.fillStyle=(Math.floor(T*1.5+i)%4)?'#ffffff':'#ffe9a0';g.fillRect(w.x+2+(i*11)%(w.w-4),w.y+2+(i*7)%18,1,1)}
       g.fillStyle='#fff7d6';g.beginPath();g.arc(w.x+w.w-8,w.y+9,4,0,7);g.fill();g.fillStyle='#16224a';g.beginPath();g.arc(w.x+w.w-6.5,w.y+8,3.4,0,7);g.fill();
       g.fillStyle='#dfe8f4';g.beginPath();g.moveTo(w.x,w.y+w.h);g.lineTo(w.x,w.y+34);g.lineTo(w.x+12,w.y+30);g.lineTo(w.x+24,w.y+35);g.lineTo(w.x+w.w,w.y+31);g.lineTo(w.x+w.w,w.y+w.h);g.fill();
       [[w.x+6,w.y+33],[w.x+21,w.y+35],[w.x+29,w.y+32]].forEach(([x,y])=>{g.fillStyle='#1d3a2c';g.beginPath();g.moveTo(x,y-8);g.lineTo(x-4,y);g.lineTo(x+4,y);g.fill();R(x-3,y-2,6,1,'#ffffff')});
       R(w.x+12,w.y+37,7,4,'#4a3020');R(w.x+14,w.y+38,2,2,(Math.floor(T)%3)?'#ffd870':'#ffe9a0');
-      g.fillStyle='#ffffff';winFlakes.forEach(f=>g.fillRect(Math.round(w.x+f.x),Math.round(w.y+f.y),1,1));
+      winFlakes.forEach((f,i)=>{g.fillStyle=ws>=2&&i%2===0?'#ffd860':'#ffffff';g.fillRect(Math.round(w.x+f.x),Math.round(w.y+f.y),1,1)});
+      if(winFlash>0){g.fillStyle=`rgba(255,255,255,${winFlash*.6})`;g.fillRect(w.x,w.y,w.w,w.h)}
       g.restore();
+      if(ws>0||reveal>0){const k=reveal>0?4:ws,a=(.1+.06*k)*(1+.25*Math.sin(T*5));
+        for(let i=1;i<=k;i++){g.strokeStyle=`rgba(255,214,110,${a/i})`;g.lineWidth=1;g.strokeRect(w.x-2-i*1.5,w.y-2-i*1.5,w.w+4+i*3,w.h+4+i*3)}
+        if(k>=3){g.fillStyle=`rgba(255,226,150,${.12+.05*Math.sin(T*4)})`;g.beginPath();g.moveTo(w.x+4,w.y+w.h);g.lineTo(w.x+w.w-4,w.y+w.h);g.lineTo(w.x+w.w+34,H-6);g.lineTo(w.x+10,H-6);g.fill()}}
       R(w.x+w.w/2-1,w.y,2,w.h,'#f0e6d4');R(w.x,w.y+w.h/2-1,w.w,2,'#f0e6d4');
       g.fillStyle='rgba(255,255,255,.5)';[[w.x,w.y,1,1],[w.x+w.w,w.y,-1,1],[w.x,w.y+w.h,1,-1],[w.x+w.w,w.y+w.h,-1,-1]].forEach(([x,y,sx,sy])=>{g.beginPath();g.moveTo(x,y);g.lineTo(x+5*sx,y);g.lineTo(x,y+5*sy);g.fill()});
       // guirnalda del techo con luces
