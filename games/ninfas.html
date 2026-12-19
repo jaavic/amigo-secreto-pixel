@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ninfas de Marion</title>
+<meta name="claude:search" content="Minijuego en pixel art donde atrapas ninfas (cacatúas) que vuelan por la sala y las arrastras a la jaula de su color antes de que escapen por la ventana. Se pone cada vez más rápido.">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>:root{--acc:#f07830}</style>
+</head>
+<body>
+<div id="wrap">
+<div id="view">
+  <canvas id="c"></canvas>
+  <div id="hud">
+    <div class="hb box">PUNTOS<b id="hS">0</b></div>
+    <div class="hb box">NIVEL<b id="hL">1</b></div>
+    <div class="hb box" id="hHb">VIDAS<b id="hH" style="color:#e04848">♥♥♥♥♥</b></div>
+    <div class="sp"></div>
+    <button id="pause" class="box" aria-label="Pausa">II</button>
+    <button id="mute" class="box" aria-label="Sonido">♪</button>
+  </div>
+  <div id="big" class="hidden"></div>
+</div>
+<div id="menu" class="overlay">
+  <div class="title">NINFAS<br>DE MARION</div>
+  <div class="sub">¡Se escaparon las ninfas!<br>Que no se vayan por la ventana.</div>
+  <div class="help box">• Toca una ninfa: Marion la agarra con sus manos. Arrástrala a la jaula de SU color.<br>• Jaula equivocada: se enoja y sale volando.<br>• Si una puerta parpadea en rojo, tócala para cerrarla.<br>• La ninfa DORADA vale 50 y entra en cualquier jaula.<br>• 5 vidas. ¡Son rapidísimas y cada nivel peor!</div>
+  <button id="play" class="btn">¡A JUGAR!</button>
+  <div class="btns"><button class="btn alt" id="mhome">◀ VOLVER</button></div>
+  <div class="best" id="mbest"></div>
+</div>
+<div id="pauseOv" class="overlay hidden">
+  <div class="title">PAUSA</div>
+  <button id="resume" class="btn">▶ SEGUIR</button>
+  <div class="btns"><button class="btn alt" id="phome">◀ VOLVER</button></div>
+</div>
+</div>
+<script src="../js/chars.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const {$,rnd,clamp,SFX}=PX;
+const W=180;
+const V=PX.canvas($('c'),W,()=>{layout();bgCache=null});
+const g=V.g;
+// ---------- sprites ----------
+const BASE=[".........c....","........cc....","........c.....",".......HHHH...","......HHHHEk..","......HHOOHkk.","...BBBBBHHH...","..BBBBBBBBB...",".BBBBBBBBBB...","TTBBBBBBBB....","TTT...ff......","T............."];
+const WUP={1:"..w...........",2:"..ww..........",3:"...www........",4:"...wwWW.......",5:"....wWWW......",6:"....wwww......"};
+const WDN={7:"....wWWW......",8:"....wwWW......",9:"...www........",10:"...ww.........",11:"..w..........."};
+const WMID={6:"...wwwww......",7:"..wwWWWww....."};
+const over=(b,o)=>b.map((r,i)=>o[i]?r.split('').map((ch,j)=>o[i][j]&&o[i][j]!=='.'?o[i][j]:ch).join(''):r);
+const FR=[over(BASE,WUP),over(BASE,WMID),over(BASE,WDN),over(BASE,WMID)];
+const TYPES=[
+ {n:'GRIS',tag:'#8c94a4',p:{c:'#f0d040',H:'#f8e060',O:'#f07830',B:'#8c94a4',T:'#5c6474',w:'#7a8292',W:'#f8f8f8'}},
+ {n:'LUTINO',tag:'#f8e070',p:{c:'#f8e070',H:'#f8ec90',O:'#f07830',B:'#f8f4dc',T:'#e8e0b0',w:'#f0ecd0',W:'#fffbe8'}},
+ {n:'BLANCA',tag:'#f4f4f4',p:{c:'#c8ccd4',H:'#f4f4f4',O:'#f4f4f4',B:'#7c8494',T:'#4c5464',w:'#6a7282',W:'#f8f8f8'}},
+ {n:'DORADA',tag:'#f8d030',p:{c:'#f8b020',H:'#f8d030',O:'#e05020',B:'#f0c030',T:'#c89018',w:'#e0a820',W:'#fff4b0'}}];
+TYPES.forEach(t=>{Object.assign(t.p,{E:'#202028',k:'#c8a888',f:'#d0a080'});t.s=[0,1].map(fl=>FR.map(f=>PX.spr(f,t.p,fl)))});
+// ---------- Marion ----------
+const MLOOK=PX.who('marion'),MPAL={j:'#f878b8',s:CHAR.SKINS[MLOOK.skin]||'#f8d0a8'};
+const marImg=CHAR.sprite(MLOOK),marSad=CHAR.sprite(MLOOK,{mouth:'o'});
+const M={x:90,tx:90,reach:1,throwT:0,sad:0,walk:0};
+function drawArm(x0,y0,x1,y1,k){const x2=x0+(x1-x0)*k,y2=y0+(y1-y0)*k,n=Math.max(2,Math.ceil(Math.hypot(x2-x0,y2-y0)));for(let i=0;i<=n;i++){const t=i/n;g.fillStyle=t<.22?MPAL.j:MPAL.s;g.fillRect(Math.round(x0+(x2-x0)*t)-1,Math.round(y0+(y2-y0)*t)-1,2,2)}return[x2,y2]}
+function drawMarion(){
+  const top=floorY-18,x=Math.round(M.x-8),bob=Math.abs(Math.sin(M.walk))*1.2,y=Math.round(top-bob);
+  g.fillStyle='rgba(0,0,0,.18)';g.fillRect(x+2,floorY+5,12,2);
+  g.drawImage(M.sad>0?marSad:marImg,x,y);
+  const sl=[x+2,y+17],sr=[x+13,y+17];
+  if(held){const k=M.reach;[sl,sr].forEach((s,i)=>{const[hx,hy]=drawArm(s[0],s[1],held.x+(i?3:-3),held.y+1,k);g.fillStyle=MPAL.s;g.fillRect(Math.round(hx)-1,Math.round(hy)-1,3,3)})}
+  else if(M.throwT>0||M.sad>0){const up=M.sad>0?4:-6;[sl,sr].forEach((s,i)=>{drawArm(s[0],s[1],s[0]+(i?3:-3),y+up,1);g.fillStyle=MPAL.s;g.fillRect(s[0]+(i?3:-3)-1,y+up-1,3,3)});if(M.sad>0){g.fillStyle='#58a8f8';g.fillRect(x+4,y+12+Math.floor(M.sad*10)%3,1,2);g.fillRect(x+11,y+12+Math.floor(M.sad*10+1)%3,1,2)}}
+}
+function updMarion(dt){
+  let tx=M.x;
+  if(held)tx=held.x;else if(ptr.down)tx=ptr.x;else{const d=birds.filter(b=>b.wander<=0).sort((a,b)=>a.y-b.y)[0];if(d)tx=d.x}
+  tx=clamp(tx,8,W-8);const dx=tx-M.x,sp=150*dt;
+  if(Math.abs(dx)>1){M.x+=Math.sign(dx)*Math.min(Math.abs(dx),sp);M.walk+=dt*16}
+  M.reach=Math.min(1,M.reach+dt*9);M.throwT=Math.max(0,M.throwT-dt);M.sad=Math.max(0,M.sad-dt);
+}
+// ---------- escena ----------
+let cages=[],wins=[],floorY=0,bgCache=null;
+function layout(){
+  const H=V.H;floorY=H-70;
+  cages=[0,1,2].map(i=>({i,x:7+i*58,y:H-62,w:48,h:50,count:cages[i]?cages[i].count:3,door:0,alarm:0,flash:0}));
+  wins=[{x:8,y:46,w:44,h:36},{x:128,y:46,w:44,h:36}];
+}
+layout();
+function drawBG(){
+  const H=V.H,c=document.createElement('canvas');c.width=W;c.height=H;const b=c.getContext('2d');
+  for(let y=0;y<floorY;y++){b.fillStyle=y%2?'#f0dcb4':'#ecd6ac';b.fillRect(0,y,W,1)}
+  for(let x=4;x<W;x+=12){b.fillStyle='#e4c898';b.fillRect(x,0,2,floorY)}
+  for(let y=floorY;y<H;y++){b.fillStyle=((y-floorY)>>3)&1?'#b07840':'#a06c38';b.fillRect(0,y,W,1)}
+  for(let y=floorY;y<H;y+=8)for(let x=((y>>3)%2)*20;x<W;x+=40){b.fillStyle='#8a5a2c';b.fillRect(x,y,1,8)}
+  b.fillStyle='#d8b880';b.fillRect(0,floorY-4,W,4);b.fillStyle='#8a5a2c';b.fillRect(0,floorY,W,1);
+  wins.forEach(w=>{
+    b.fillStyle='#f8f8f8';b.fillRect(w.x-3,w.y-3,w.w+6,w.h+6);b.fillStyle='#303040';b.fillRect(w.x-3,w.y+w.h+3,w.w+6,2);
+    for(let y=0;y<w.h;y++){b.fillStyle=y<w.h/2?'#78b8f0':'#a8d8f8';b.fillRect(w.x,w.y+y,w.w,1)}
+    b.fillStyle='#fff';b.fillRect(w.x+6,w.y+8,12,3);b.fillRect(w.x+9,w.y+6,7,2);b.fillRect(w.x+24,w.y+20,14,3);
+    b.fillStyle='#58a858';for(let x=0;x<w.w;x++){const h=3+((x*7)%5);b.fillRect(w.x+x,w.y+w.h-h,1,h)}
+  });
+  // adornos navideños: corona, arbolito y nieve en las ventanas
+  wins.forEach(w=>{b.fillStyle='#ffffff';for(let x=0;x<w.w;x++){const h=4+((x*5)%3);b.fillRect(w.x+x,w.y+w.h-h,1,h)}for(let i=0;i<8;i++)b.fillRect(w.x+(i*13)%w.w,w.y+(i*7)%(w.h-6),1,1)});
+  PX.xmas.wreath(b,90,31);
+  // percha
+  b.fillStyle='#8a5a2c';b.fillRect(86,floorY-46,4,46);b.fillRect(70,floorY-46,36,3);b.fillStyle='#5a3a18';b.fillRect(80,floorY-2,16,3);
+  b.fillStyle='#d23a3a';b.fillRect(150,floorY-8,16,8);PX.xmas.tree(b,158,floorY-6,1.2,0);
+  bgCache=c;
+}
+function drawCage(c,t){
+  const T=TYPES[c.i],cx=c.x,cy=c.y;
+  g.fillStyle='rgba(0,0,0,.25)';g.fillRect(cx+2,cy+c.h-2,c.w,4);
+  // birds inside
+  for(let k=0;k<Math.min(c.count,4);k++){const s=T.s[k%2][1];g.save();g.translate(cx+5+k*10,cy+22+(k%2)*4);g.scale(.7,.7);g.drawImage(s,0,0);g.restore()}
+  g.fillStyle=c.flash>0?'#f8d030':'#b8bcc8';
+  for(let x=cx+2;x<cx+c.w-1;x+=4)g.fillRect(x,cy+8,1,c.h-14);
+  g.fillRect(cx+1,cy+8,c.w-2,2);g.fillRect(cx+1,cy+22,c.w-2,1);
+  for(let i=0;i<10;i++){g.fillRect(cx+i*2.4+1,cy+8-Math.round(Math.sin(i/9*Math.PI)*7),c.w-2-i*4.8,1)}
+  g.fillStyle='#303040';g.fillRect(cx+c.w/2-1,cy-2,2,4);
+  g.fillStyle=T.tag;g.fillRect(cx,cy+c.h-8,c.w,8);g.fillStyle='#303040';g.fillRect(cx,cy+c.h-8,c.w,1);g.fillRect(cx,cy+c.h,c.w,1);
+  // door
+  const dx=cx+c.w/2-7,dy=cy+26,blink=c.alarm>0&&Math.floor(t*8)%2;
+  if(c.door>0||c.alarm>0){g.fillStyle=blink?'#e04848':'#303040';g.fillRect(dx,dy,14,14);g.fillStyle=blink?'#ffb0b0':'#585868';g.fillRect(dx-12,dy+1,11,12)}
+  else{g.fillStyle='#c8ccd8';g.fillRect(dx,dy,14,14);g.fillStyle='#8890a0';for(let x=dx+1;x<dx+14;x+=3)g.fillRect(x,dy,1,14);g.fillRect(dx,dy,14,1);g.fillRect(dx,dy+13,14,1)}
+  // label
+  g.fillStyle='#303040';g.font='5px "Press Start 2P",monospace';g.textAlign='center';g.fillText(T.n,cx+c.w/2,cy+c.h-2);
+  if(c.alarm>0){g.fillStyle='#e04848';g.font='6px "Press Start 2P",monospace';g.fillText('¡TOCA!',cx+c.w/2,cy-6)}
+}
+// ---------- estado ----------
+let st='menu',T=0,score=0,lives=5,level=1,combo=0,maxCombo=0,caged=0,golds=0,birds=[],parts=[],texts=[],spawnT=0,doorT=0,lvlT=0,held=null,ptr={x:-99,y:-99,down:false},paused=false;
+function reset(){score=0;lives=5;level=1;combo=0;maxCombo=0;caged=0;golds=0;birds=[];parts=[];texts=[];spawnT=1;doorT=rnd(14,18);lvlT=0;held=null;T=0;cages.forEach(c=>{c.count=3;c.door=0;c.alarm=0});hud()}
+function hud(){$('hS').textContent=score;$('hL').textContent=level;$('hH').textContent='♥'.repeat(Math.max(0,lives))+'·'.repeat(Math.max(0,5-lives))}
+function spawn(fromCage){
+  const c=fromCage||cages[Math.floor(Math.random()*3)];
+  let ty=Math.floor(Math.random()*3);if(fromCage)ty=c.i;
+  if(!fromCage&&level>=3&&Math.random()<.06)ty=3;
+  c.door=.5;SFX.chirp(2400,2,.1);
+  const sp=40+level*6+(ty===3?18:0);
+  birds.push({x:c.x+c.w/2,y:c.y+30,vx:rnd(-10,10),vy:-30,ty,sp,ph:rnd(0,6),wander:Math.max(.35,1.9-level*.22)+rnd(0,.6),tx:rnd(20,160),ty2:rnd(80,floorY-30),retarget:0,win:null,angry:0});
+}
+function text(x,y,s,c='#fff'){texts.push({x,y,s,c,t:1.1})}
+function puff(x,y,c,n=8){for(let i=0;i<n;i++)parts.push({x,y,vx:rnd(-30,30),vy:rnd(-40,10),c,t:rnd(.4,.8)})}
+function cageAt(x,y){return cages.find(c=>x>c.x-6&&x<c.x+c.w+6&&y>c.y-8&&y<c.y+c.h+4)}
+// ---------- input ----------
+const cv=$('c');
+cv.addEventListener('pointerdown',e=>{
+  if(st!=='play'||paused)return;const p=V.pt(e);ptr={x:p.x,y:p.y,down:true};
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  // puerta en alarma
+  for(const c of cages){if(c.alarm>0){const dx=c.x+c.w/2-7,dy=c.y+26;if(p.x>dx-16&&p.x<dx+20&&p.y>dy-10&&p.y<dy+22){c.alarm=0;score+=5;text(dx+7,dy-4,'+5 ¡CERRADA!','#f8d030');SFX.good();hud();return}}}
+  let best=null,bd=15;
+  for(const b of birds){const d=Math.hypot(b.x-p.x,b.y-p.y);if(d<bd){bd=d;best=b}}
+  if(best){held=best;M.reach=0;SFX.flap()}
+});
+cv.addEventListener('pointermove',e=>{const p=V.pt(e);ptr.x=p.x;ptr.y=p.y});
+const up=e=>{
+  ptr.down=false;if(!held)return;const b=held;held=null;
+  const c=cageAt(b.x,b.y);
+  if(c){
+    if(b.ty===3||b.ty===c.i){
+      birds.splice(birds.indexOf(b),1);c.count++;c.flash=.4;caged++;combo++;maxCombo=Math.max(maxCombo,combo);
+      const mult=1+Math.floor(combo/4),pts=(b.ty===3?50:10)*mult;score+=pts;if(b.ty===3)golds++;
+      M.throwT=.3;text(c.x+c.w/2,c.y-4,'+'+pts+(mult>1?' x'+mult:''),b.ty===3?'#f8d030':'#fff');puff(b.x,b.y,'#f8d030',6);SFX.fiufiu();
+    }else{
+      combo=0;b.angry=1.2;b.wander=.3;b.vy=-90;b.sp*=1.15;text(b.x,b.y-10,'¡ESA NO!','#e04848');SFX.bad();
+    }
+  }else{b.vy=-40;b.wander=Math.max(b.wander,.6)}
+  hud();
+};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+// ---------- lógica ----------
+function update(dt){
+  T+=dt;lvlT+=dt;updMarion(dt);if(Math.random()<dt*.5)SFX.chirp(2800,2,.05);
+  if(lvlT>20){lvlT=0;level++;PX.big('NIVEL '+level+'<small>¡MÁS RÁPIDAS!</small>');PX.SFX.level();hud()}
+  spawnT-=dt;const maxB=3+level;
+  if(spawnT<=0){if(birds.length<maxB)spawn();spawnT=Math.max(.45,1.7-level*.18)+rnd(0,.5)}
+  if(level>=2){doorT-=dt;if(doorT<=0){const cs=cages.filter(c=>c.count>0&&c.alarm<=0);if(cs.length){cs[Math.floor(Math.random()*cs.length)].alarm=Math.max(1.1,2.0-level*.12);SFX.tick()}doorT=Math.max(3,8-level)+rnd(0,3)}}
+  cages.forEach(c=>{c.door=Math.max(0,c.door-dt);c.flash=Math.max(0,c.flash-dt);
+    if(c.alarm>0){c.alarm-=dt;if(c.alarm<=0){c.alarm=0;if(c.count>0){c.count--;spawn(c);text(c.x+c.w/2,c.y-4,'¡ABIERTA!','#e04848');SFX.bad()}}}});
+  for(const b of birds.slice()){
+    b.ph+=dt*14;
+    if(b===held){b.x+=(ptr.x-b.x)*Math.min(1,dt*20);b.y+=(ptr.y-b.y)*Math.min(1,dt*20);b.vx=(ptr.x-b.x)*3;continue}
+    b.wander-=dt;b.angry=Math.max(0,b.angry-dt);b.retarget-=dt;
+    let tx,ty;
+    if(b.wander>0){if(b.retarget<=0){b.tx=rnd(16,164);b.ty2=rnd(70,floorY-24);b.retarget=rnd(.4,.8)}tx=b.tx;ty=b.ty2}
+    else{if(!b.win)b.win=wins[b.x<W/2?0:1];tx=b.win.x+b.win.w/2;ty=b.win.y+b.win.h/2}
+    const dx=tx-b.x,dy=ty-b.y,d=Math.hypot(dx,dy)||1,sp=b.sp*(b.angry>0?1.6:1)*(b.wander>0?.8:1);
+    b.vx+=(dx/d*sp-b.vx)*Math.min(1,dt*4);b.vy+=(dy/d*sp-b.vy)*Math.min(1,dt*4);
+    b.vy+=Math.sin(b.ph*.5)*18*dt;
+    // esquivan el dedo
+    if(level>=2&&ptr.down&&!held){const fx=b.x-ptr.x,fy=b.y-ptr.y,fd=Math.hypot(fx,fy);if(fd<26&&fd>0){const k=(26-fd)/26*(50+level*12);b.vx+=fx/fd*k*dt*6;b.vy+=fy/fd*k*dt*6}}
+    b.x+=b.vx*dt;b.y+=b.vy*dt;b.x=clamp(b.x,6,W-6);b.y=clamp(b.y,14,V.H-10);
+    const w=wins.find(w=>b.x>w.x&&b.x<w.x+w.w&&b.y>w.y&&b.y<w.y+w.h);
+    if(w&&b.wander<=0){birds.splice(birds.indexOf(b),1);lives--;combo=0;M.sad=.8;text(M.x,floorY-22,'¡NOOO!','#f878b8');text(w.x+w.w/2,w.y+w.h+12,'¡SE ESCAPÓ!','#e04848');puff(b.x,b.y,'#fff',10);SFX.sadChirp();hud();
+      if(lives<=0){gameOver();return}}
+  }
+  parts=parts.filter(p=>(p.t-=dt)>0&&(p.x+=p.vx*dt,p.y+=p.vy*dt,p.vy+=80*dt,true));
+  texts=texts.filter(t=>(t.t-=dt)>0&&(t.y-=14*dt,true));
+}
+function draw(){
+  if(!bgCache)drawBG();g.drawImage(bgCache,0,0);PX.xmas.lights(g,0,38,W,T,7);
+  drawMarion();
+  cages.forEach(c=>drawCage(c,T));
+  for(const b of birds){
+    const t=TYPES[b.ty],fl=b.vx<0?1:0,fr=b===held?Math.floor(b.ph*1.5)%4:Math.floor(b.ph*.6)%4;
+    g.fillStyle='rgba(0,0,0,.15)';g.fillRect(Math.round(b.x-4),Math.round(Math.min(V.H-6,floorY+10)),8,2);
+    g.drawImage(t.s[fl][fr],Math.round(b.x-7),Math.round(b.y-6));
+    if(b.ty===3&&Math.floor(T*6)%2){g.fillStyle='#fff';g.fillRect(Math.round(b.x+rnd(-8,8)),Math.round(b.y+rnd(-8,6)),1,1)}
+    if(b.angry>0){g.fillStyle='#e04848';g.fillRect(Math.round(b.x+3),Math.round(b.y-11),1,3);g.fillRect(Math.round(b.x+5),Math.round(b.y-12),1,3)}
+    if(b.wander<=0&&b!==held){g.fillStyle='#e04848';g.fillRect(Math.round(b.x-1),Math.round(b.y-13),2,3);g.fillRect(Math.round(b.x-1),Math.round(b.y-9),2,1)}
+  }
+  if(held){g.fillStyle=MPAL.s;g.fillRect(Math.round(held.x)-4,Math.round(held.y),3,3);g.fillRect(Math.round(held.x)+2,Math.round(held.y),3,3);g.strokeStyle='#f8d030';g.lineWidth=1;g.strokeRect(Math.round(held.x-9)+.5,Math.round(held.y-8)+.5,17,15)}
+  parts.forEach(p=>{g.fillStyle=p.c;g.fillRect(Math.round(p.x),Math.round(p.y),1,1)});
+  g.textAlign='center';g.font='6px "Press Start 2P",monospace';
+  texts.forEach(t=>{g.fillStyle='#303040';g.fillText(t.s,t.x+.6,t.y+.6);g.fillStyle=t.c;g.fillText(t.s,t.x,t.y)});
+  if(combo>=3&&st==='play'){g.font='7px "Press Start 2P",monospace';g.fillStyle='#303040';g.fillText('COMBO '+combo,W/2+1,floorY-50+1);g.fillStyle='#f8d030';g.fillText('COMBO '+combo,W/2,floorY-50)}
+}
+function gameOver(){
+  st='over';held=null;SFX.boom();
+  PX.report('ninfas',{score,caged,golds,maxCombo,level});
+  setTimeout(()=>PX.end({title:'¡SE ACABÓ!',big:String(score),lines:[caged+' ninfas enjauladas',golds+' doradas · combo máx '+maxCombo,'Llegaste al nivel '+level],key:'ninfas',score,onAgain:start}),700);
+}
+function start(){reset();layout();st='play';PX.big('¡ATRÁPALAS!',1100);PX.music.start('jingle',.16)}
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(st==='play'&&!paused)update(dt);else if(st==='menu'){T+=dt;menuBirds(dt)}draw();requestAnimationFrame(loop)}
+function menuBirds(dt){if(birds.length<4&&Math.random()<.02)spawn();for(const b of birds){b.ph+=dt*14;b.retarget-=dt;if(b.retarget<=0){b.tx=rnd(16,164);b.ty2=rnd(70,floorY-24);b.retarget=rnd(.7,1.3)}const dx=b.tx-b.x,dy=b.ty2-b.y,d=Math.hypot(dx,dy)||1;b.vx+=(dx/d*20-b.vx)*dt*2;b.vy+=(dy/d*20-b.vy)*dt*2;b.x+=b.vx*dt;b.y+=b.vy*dt}}
+$('play').onclick=()=>{PX.initAudio();SFX.click();$('menu').classList.add('hidden');birds=[];start()};
+$('mhome').onclick=$('phome').onclick=PX.home;
+$('pause').onclick=()=>{if(st!=='play')return;paused=true;PX.music.stop();$('pauseOv').classList.remove('hidden')};
+$('resume').onclick=()=>{paused=false;PX.music.start('jingle',.16);last=performance.now();$('pauseOv').classList.add('hidden')};
+$('mute').textContent=PX.muted?'×':'♪';$('mute').onclick=()=>PX.toggleMute($('mute'));
+{const b=PX.best('ninfas').best;if(b)$('mbest').textContent='Tu récord: '+b+' puntos'}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play'&&!paused)$('pause').onclick()});
+addEventListener('px-pause',()=>{paused=true});addEventListener('px-resume',()=>{paused=false;last=performance.now()});
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

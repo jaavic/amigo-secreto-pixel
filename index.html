@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Amigo Secreto Pixel</title>
+<meta name="claude:search" content="Plataforma de amigo secreto navideño en pixel art para cuatro amigos: escena animada con los personajes, sorteo secreto, adivinanza de quién es tu amigo secreto, minijuegos personales, desafíos uno contra uno con revelación sorpresa, ropero de ropa navideña que se gana jugando, ranking, premio especial y lista de deseos.">
+<meta name="theme-color" content="#f6efe2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<section class="view" id="vLogin" hidden>
+  <div class="brand big"><canvas class="bicon" width="20" height="20"></canvas><div><b>Amigo Secreto Pixel</b><small>Navidad 2026</small></div></div>
+  <div class="card scenecard"><canvas id="loginScene" class="scene"></canvas></div>
+  <div class="card login" id="loginMail">
+    <h2>Entra con tu correo</h2>
+    <p class="muted">Te mandamos un link (o un código) para entrar. Solo funcionan los correos de los cuatro participantes.</p>
+    <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="tu@correo.com" aria-label="Correo">
+    <button class="btn" id="sendLink">Enviar link</button>
+    <div id="codeBox" hidden>
+      <p class="muted">Revisa tu correo y toca el link. Si te llegó un código de 6 dígitos, escríbelo aquí:</p>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="Código">
+      <button class="btn" id="verify">Entrar</button>
+    </div>
+    <div class="err" id="loginErr"></div>
+  </div>
+  <div class="card login" id="loginDemo" hidden>
+    <h2>Modo demo</h2>
+    <p class="muted">Todavía no está conectado a Supabase, así que todo queda guardado solo en este navegador. Elige un jugador para probar; puedes cambiar después para ver los desafíos y el sorteo desde cada lado.</p>
+    <div class="who" id="demoWho"></div>
+  </div>
+</section>
+
+<section class="view" id="vNoInvite" hidden>
+  <div class="card login"><h2>Ups…</h2><p>Este correo no está en la lista del amigo secreto. Entra con el correo que le diste a Javiera.</p><button class="btn ghost" id="noInvOut">Salir</button></div>
+</section>
+
+<!-- ============ APP ============ -->
+<section class="view" id="vHome" hidden>
+  <header class="top">
+    <div class="brand"><canvas class="bicon" width="20" height="20"></canvas><div><b>Amigo Secreto Pixel</b><small>Navidad 2026</small></div></div>
+    <div class="tools">
+      <button class="ic" id="musicBtn" aria-label="Música" title="Música">♫</button>
+      <button class="ic" id="muteBtn" aria-label="Sonido" title="Sonido">♪</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- INICIO -->
+    <section class="tab" id="t-inicio">
+      <div class="card scenecard">
+        <canvas id="scene" class="scene" aria-label="Plaza navideña con los cuatro personajes"></canvas>
+        <div class="hello" id="hello">¡Hola!</div>
+        <div class="sign"><b id="xmasDays">0</b><span id="xmasTxt">días para Navidad</span></div>
+      </div>
+      <div class="card egg" id="eggCard"></div>
+      <div class="notice" id="notice" hidden></div>
+      <div class="card">
+        <div class="cardhead"><h3>Faltan para el cierre</h3><span class="flake">❄</span></div>
+        <div class="count"><div><b id="cdD">0</b><small>días</small></div><div><b id="cdH">00</b><small>horas</small></div><div><b id="cdM">00</b><small>min</small></div><div><b id="cdS">00</b><small>seg</small></div></div>
+        <p class="muted sm" id="cdDate"></p>
+      </div>
+      <div class="card next">
+        <small class="kicker">TU JUEGO</small>
+        <div class="gamerow"><canvas id="heroCv" class="thumb" width="56" height="40"></canvas><div><h3 id="heroName">—</h3><p class="muted sm" id="heroTxt"></p></div></div>
+        <div class="stats"><div><b id="stBest">0</b><small>récord</small></div><div><b id="stToday">0</b><small>pts hoy</small></div><div><b id="stPlays">0</b><small>partidas</small></div><div><b id="stMedal">—</b><small>medalla</small></div></div>
+        <button class="btn" id="playBtn">Jugar</button>
+      </div>
+      <div class="card">
+        <h3>Retos de hoy</h3>
+        <div id="retos" class="list"></div>
+      </div>
+      <div class="card">
+        <h3>Tu avance (7 días)</h3>
+        <div id="chart" class="chart"></div>
+        <p class="muted sm">Tu mejor partida de cada día, en puntos de progreso (máx. 200).</p>
+      </div>
+      <div class="card">
+        <h3>Últimas noticias</h3>
+        <div id="feed" class="feed"></div>
+      </div>
+    </section>
+
+    <!-- MI AMIGO -->
+    <section class="tab" id="t-amigo" hidden>
+      <h1>Mi amigo secreto</h1>
+      <div id="drawBox"></div>
+      <div class="card" id="guessBox"></div>
+      <div class="card" id="myWishes"></div>
+      <div id="finalBox"></div>
+    </section>
+
+    <!-- DESAFÍOS -->
+    <section class="tab" id="t-desafios" hidden>
+      <h1>Desafíos</h1>
+      <div id="dsReveal"></div>
+      <div id="dsIncoming"></div>
+      <p class="muted">Juegas el juego especial de otra persona. <b>Un solo intento</b> y tu puntaje queda escondido. Después juega el dueño del juego y se revela quién ganó.</p>
+      <div class="rivals" id="rivals"></div>
+      <div id="dsWaiting"></div>
+      <div class="card"><h3>Historial</h3><div id="dsHist" class="list"></div></div>
+    </section>
+
+    <!-- RANKING -->
+    <section class="tab" id="t-ranking" hidden>
+      <h1>Ranking</h1>
+      <div class="seg" id="rkSeg" role="tablist"><button data-r="general" class="on">General</button><button data-r="progreso">Progreso</button><button data-r="desafios">Desafíos</button></div>
+      <div class="card podiumcard"><div class="podium" id="podium"></div></div>
+      <div id="rkList" class="rk"></div>
+      <div class="card" id="eggRank"></div>
+      <div class="card fund">
+        <h3>Premio especial 1º y 2º lugar</h3>
+        <p class="muted sm">Es un fondo aparte del regalo del amigo secreto. Con lo que aporta cada uno se compran dos premios: uno para el 1º y otro para el 2º lugar del ranking general.</p>
+        <div class="ftot"><span>Fondo reunido</span><b id="fTot">$0</b></div>
+        <div class="bar"><i id="fBar"></i></div>
+        <p class="muted sm" id="fGoal"></p>
+        <div class="prz"><div class="p1"><small id="p1l">1º lugar</small><b id="p1">$0</b><span id="p1d"></span></div><div class="p2"><small id="p2l">2º lugar</small><b id="p2">$0</b><span id="p2d"></span></div></div>
+        <div class="contr" id="contr"></div>
+        <div class="row"><label for="myAmt">Yo aporté $</label><input id="myAmt" inputmode="numeric" placeholder="0"><button class="btn sm" id="saveAmt">Guardar</button></div>
+      </div>
+      <details class="card rules">
+        <summary>¿Cómo se calculan los puntos?</summary>
+        <ul>
+          <li><b>Progreso</b>: cada partida en tu juego vale puntaje ÷ referencia × 100 (máx. 200). Cuenta tu <b>mejor partida de cada día</b>.</li>
+          <li><b>Retos del día</b>: 2 retos de tu juego, +40 cada uno.</li>
+          <li><b>Desafíos</b>: +10 por jugar; ganar de visitante +120; defender tu juego +60; empate +40 cada uno. Puedes tener hasta 3 desafíos sin responder con cada persona.</li>
+          <li><b>Adivina tu amigo secreto</b>: si le achuntas, +150 en la final (se suma al cierre).</li>
+          <li><b>Desafío principal (easter egg)</b>: cuando Javiera aprueba lo que encontraste, ganas +100 (1º en encontrarlo), +60 (2º), +40 (3º) o +20 (4º).</li>
+          <li><b>General</b> = Progreso + Desafíos + Adivinanza + Easter egg.</li>
+          <li><b>Ropa navideña</b>: te ganas prendas al jugar (cada 120 pts de progreso, por cada desafío ganado y por ser constante). No suman puntos: son para tu personaje o para regalarle a tu amigo secreto.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- PERFIL / ROPERO -->
+    <section class="tab" id="t-perfil" hidden>
+      <div class="card profile">
+        <div class="mirror"><canvas id="meCv" width="16" height="24"></canvas></div>
+        <h2 id="meName">—</h2>
+        <p class="muted sm" id="meGame"></p>
+      </div>
+      <div class="card" id="giftsBox"></div>
+      <div class="card ropero">
+        <h3>Ropero</h3>
+        <div class="seg sm" id="slotSeg"></div>
+        <div class="items" id="items"></div>
+        <details class="base"><summary>Personaje: piel, pelo y polera</summary><div id="baseOpts"></div></details>
+        <div class="row end"><button class="btn ghost" id="lookReset">Deshacer</button><button class="btn" id="lookSave">Guardar</button></div>
+      </div>
+      <div class="card" id="adminBox" hidden></div>
+      <div class="card stack">
+        <button class="btn ghost" id="outBtn">Cerrar sesión</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs" id="tabs" aria-label="Secciones">
+    <a href="#inicio" data-t="inicio"><canvas data-icon="house"></canvas>Inicio</a>
+    <a href="#amigo" data-t="amigo"><canvas data-icon="gift"></canvas>Mi Amigo</a>
+    <a href="#desafios" data-t="desafios"><canvas data-icon="swords"></canvas>Desafíos<em class="badge" id="badge" hidden>0</em></a>
+    <a href="#ranking" data-t="ranking"><canvas data-icon="trophy"></canvas>Ranking</a>
+    <a href="#perfil" data-t="perfil"><canvas data-icon="me"></canvas>Perfil<em class="badge" id="badgeP" hidden>0</em></a>
+  </nav>
+</section>
+
+<!-- juego -->
+<div id="curtain" aria-hidden="true"></div>
+<iframe id="frame" title="Juego" allow="autoplay"></iframe>
+
+<!-- revelación de desafío -->
+<div id="reveal" hidden role="dialog" aria-modal="true" aria-label="Resultado del desafío">
+  <div class="rv-rays"></div>
+  <div class="rv-title">Resultado del desafío</div>
+  <div class="rv-game" id="rvGame"></div>
+  <div class="rv-arena">
+    <div class="rv-p" id="rvA"><div class="crown"></div><div class="av"></div><b class="nm"></b><small class="rl"></small><div class="sc">???</div></div>
+    <div class="rv-vs">VS</div>
+    <div class="rv-p" id="rvB"><div class="crown"></div><div class="av"></div><b class="nm"></b><small class="rl"></small><div class="sc">???</div></div>
+  </div>
+  <div class="rv-banner" id="rvBanner"></div>
+  <button class="btn" id="rvOk" hidden>¡Genial!</button>
+</div>
+
+<!-- modal genérico -->
+<div id="modal" hidden role="dialog" aria-modal="true"><div class="card"><h3 id="mTitle"></h3><div id="mBody"></div><div class="stack" id="mBtns"></div></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="js/chars.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/backend.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
