@@ -148,7 +148,7 @@ async function notifyNew(onOpen){
   let seen=[];try{seen=JSON.parse(ls.get(notifyKey())||'[]')}catch(e){}
   const inc=D.challenges.filter(c=>c.owner===me&&c.status==='waiting_owner'),rv=toReveal();
   const fresh=inc.filter(c=>!seen.includes('c'+c.id)),freshRv=rv.filter(c=>!seen.includes('r'+c.id));
-  document.title=(inc.length+rv.length?'('+(inc.length+rv.length)+') ':'')+'Amigo Secreto Pixel';
+  document.title=(inc.length+rv.length?'('+(inc.length+rv.length)+') ':'')+'Amigo Secreto Cárdenas-Orellana';
   if(!fresh.length&&!freshRv.length){if(onOpen)showGifts();return}
   ls.set(notifyKey(),JSON.stringify(seen.concat(fresh.map(c=>'c'+c.id),freshRv.map(c=>'r'+c.id)).slice(-200)));
   if(!onOpen&&(ctx||giftOpen||!$('modal').hidden||!$('reveal').hidden)){toast('🔔 '+(fresh.length?P(fresh[0].challenger).name+' te desafió':'Hay un resultado por revelar'),'good',4000);FX.S.coin();return}

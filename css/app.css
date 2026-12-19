@@ -47,6 +47,8 @@ canvas{image-rendering:pixelated}
 .brand{display:flex;align-items:center;gap:10px}
 .brand .bicon{width:32px;height:32px}
 .brand b{display:block;font:700 19px/1 var(--h);color:var(--wine)}.brand small{display:block;font:700 13px var(--b);color:var(--wine2);opacity:.85}
+.brand b .nw{white-space:nowrap}
+.brand:not(.big) b{font-size:17px;line-height:1.05}
 .brand.big .bicon{width:48px;height:48px}.brand.big b{font-size:28px}
 .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:rgba(255,253,248,.95);backdrop-filter:blur(6px);border-bottom:2px solid var(--line)}
 .tools{display:flex;gap:6px}

@@ -31,14 +31,10 @@ const FX=(()=>{
     thud:()=>{tone(110,.25,'sine',.5,55);noise(.12,.3,0)},
     sparkle:()=>[1568,2093,2637,3136].forEach((f,i)=>tone(f,.08,'triangle',.12,0,i*.05)),
   };
-  // Jingle Bells (dominio público) en chiptune
-  const SONG='E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2 E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 G5:1 G5:1 F5:1 D5:1 C5:4'.split(' ').map(s=>{const[n,d]=s.split(':');return[n,+d]});
-  const NN={C:0,D:2,E:4,F:5,G:7,A:9,B:11};const hz=n=>{const m=n.match(/([A-G])(\d)/);return 440*Math.pow(2,(12*(+m[2]+1)+NN[m[1]]-69)/12)};
-  function startMusic(){
-    if(!ac||musicTimer)return;let i=0,next=ac.currentTime+.1;const beat=.22;
-    musicTimer=setInterval(()=>{while(next<ac.currentTime+.4){const[n,d]=SONG[i];if(!muted){tone(hz(n),d*beat*.9,'square',.5,0,next-ac.currentTime,musicG);if(i%2===0)tone(hz(n)/4,beat*.8,'triangle',.6,0,next-ac.currentTime,musicG)}next+=d*beat;i=(i+1)%SONG.length;if(i===0)next+=beat*2}},60);
-  }
-  function stopMusic(){clearInterval(musicTimer);musicTimer=null}
+  // Villancicos clásicos en lista aleatoria (js/carols.js)
+  let carol=null;
+  function startMusic(){if(!ac||!window.Carols)return;if(!carol)carol=Carols.player(ac,musicG);carol.start()}
+  function stopMusic(){if(carol)carol.stop()}
   function toggleMusic(){init();music=!music;try{localStorage.setItem('asp_music',music?'1':'0')}catch(e){}music?startMusic():stopMusic();return music}
   function toggleMute(){init();muted=!muted;if(master)master.gain.value=muted?0:.4;try{localStorage.setItem('asp_mute',muted?'1':'0')}catch(e){}return muted}
   function pauseMusic(p){if(musicG)musicG.gain.value=p?0:.12}

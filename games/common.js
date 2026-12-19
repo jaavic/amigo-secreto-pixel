@@ -84,20 +84,12 @@ const PX=(()=>{
     eng.g.gain.setTargetAtTime(muted?0:Math.min(.09,level*.018),ac.currentTime,.3);eng.o.frequency.setTargetAtTime(52+level*5,ac.currentTime,.5)}
   function screech(){noise(.18,.18,4000);beep(1400,.15,'sawtooth',.05,900)}
   Object.assign(SFX,{chirp,fiufiu,sadChirp,applause,ooh,tock,pok,clunk,babyCry,giggle,screech,engine});
-  // ---- música navideña chiptune (melodías tradicionales) ----
-  const SONGS={
-    jingle:'E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2',
-    deck:'G5:1.5 F5:.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 D5:.5 E5:.5 F5:.5 D5:.5 E5:1.5 D5:.5 C5:1 B4:1 C5:2 G5:1.5 F5:.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 D5:.5 E5:.5 F5:.5 D5:.5 E5:1.5 D5:.5 C5:1 B4:1 C5:2',
-    wish:'C5:1 F5:1 F5:.5 G5:.5 F5:.5 E5:.5 D5:1 D5:1 D5:1 G5:1 G5:.5 A5:.5 G5:.5 F5:.5 E5:1 C5:1 C5:1 A5:1 A5:.5 A#5:.5 A5:.5 G5:.5 F5:1 D5:1 C5:.5 C5:.5 D5:1 G5:1 E5:1 F5:2',
-    silent:'G4:1.5 A4:.5 G4:1 E4:3 G4:1.5 A4:.5 G4:1 E4:3 D5:2 D5:1 B4:3 C5:2 C5:1 G4:3'};
-  const NN={C:0,D:2,E:4,F:5,G:7,A:9,B:11},hz=n=>{const m=n.match(/([A-G])(#?)(\d)/);return 440*Math.pow(2,(12*(+m[3]+1)+NN[m[1]]+(m[2]?1:0)-69)/12)};
+  // ---- música navideña: villancicos clásicos en lista aleatoria (../js/carols.js) ----
   let mOn=true;try{mOn=localStorage.getItem('asp_music')!=='0'}catch(e){}
-  let mTimer=null,mG=null;
-  const music={start(name='jingle',beat=.2){initAudio();if(!ac||mTimer||!mOn)return;if(!mG){mG=ac.createGain();mG.gain.value=.09;mG.connect(master)}
-      const seq=SONGS[name].split(' ').map(s=>{const[n,d]=s.split(':');return[n,+d]});let i=0,next=ac.currentTime+.15;
-      mTimer=setInterval(()=>{while(next<ac.currentTime+.4){const[n,d]=seq[i];if(!muted){beep(hz(n),d*beat*.85,'square',.5,0,next-ac.currentTime,mG);if(i%2===0)beep(hz(n)/4,beat*.7,'triangle',.6,0,next-ac.currentTime,mG)}next+=d*beat;i=(i+1)%seq.length;if(!i)next+=beat*2}},60);
-      if(mG)mG.gain.value=.09},
-    stop(){clearInterval(mTimer);mTimer=null}};
+  let mG=null,carol=null;
+  const music={start(name){initAudio();if(!ac||!mOn||!window.Carols)return;if(!mG){mG=ac.createGain();mG.gain.value=muted?0:.09;mG.connect(master)}
+      if(!carol)carol=Carols.player(ac,mG);carol.start()},
+    stop(){if(carol)carol.stop()}};
   // las notas de la música van por su propia ganancia más baja
   // ---- adornos navideños ----
   const LC=['#ff4a4a','#ffd23a','#4ad06a','#4aa8ff','#ff8ad8'];
