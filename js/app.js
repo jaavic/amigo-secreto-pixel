@@ -25,7 +25,7 @@ const fillAv=root=>root.querySelectorAll('.cv').forEach(s=>s.replaceWith(avatar(
 
 // ================= juegos =================
 const GAMES={
-  mama:{file:'games/mama.html',name:'Mamá Chef',txt:'Nuggets, mamadera, pañales y legos: atiende a los dos peques al estilo Overcooked, ¡rapidísimo!'},
+  mama:{file:'games/mama.html',name:'Mamá Chef',txt:'Nuggets, mamadera, pañales y legos: atiende a Valentín y Amanda al estilo Overcooked, ¡rapidísimo!'},
   vicente:{file:'games/vicente.html',name:'Vicente Pro',txt:'8 pruebas que intercalan golf y tenis: putts largos, diana en el green, saque al blanco, voleas y passing.'},
   piloto:{file:'games/piloto.html',name:'Pista Libre',txt:'Torre de control: dibuja las rutas de aterrizaje y desliza para despegar. Si chocan, pierdes.'},
   ninfas:{file:'games/ninfas.html',name:'Ninfas de Marion',txt:'Las ninfas vuelan rapidísimo. Marion las atrapa con sus manos y tú las llevas a su jaula.'}};

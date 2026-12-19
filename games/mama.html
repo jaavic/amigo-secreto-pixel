@@ -26,7 +26,7 @@
 <div id="menu" class="overlay">
   <div class="title">MAMÁ CHEF</div>
   <div class="sub">Javiera sola en casa con los dos.<br>Aguanta 2:00 hasta la hora de dormir. ¡Todo va rapidísimo!</div>
-  <div class="help box">• Toca un lugar y Javiera corre hasta ahí y lo usa.<br>• Lleva una cosa a la vez. Los mesones (gris) guardan cosas.<br>• Nuggets: congelador → sartén (no los quemes).<br>• Fruta: frutero → tabla (toca 3 veces para picar).<br>• Mamadera: leche → calentador.<br>• Pañal, chupete, juguete: directo a quien lo pide.<br>• El mayor tira legos: ¡pisarlos duele! Llévalos a la caja de juguetes (+3).</div>
+  <div class="help box">• Toca un lugar y Javiera corre hasta ahí y lo usa.<br>• Lleva una cosa a la vez. Los mesones (gris) guardan cosas.<br>• Nuggets: congelador → sartén (no los quemes).<br>• Fruta: frutero → tabla (toca 3 veces para picar).<br>• Mamadera: leche → calentador.<br>• Atiende a Valentín (4 años, de rulos) y a la guagua Amanda: lo que piden aparece sobre sus cabezas.<br>• Pañal, chupete, juguete: directo a quien lo pide.<br>• Valentín tira legos: ¡pisarlos duele! Llévalos a la caja de juguetes (+3).</div>
   <div class="help box" id="legend"></div>
   <div class="help box" style="font-size:8px;line-height:1.7"><b>LUGARES DE LA COCINA</b> (cada uno tiene su nombre en el juego):<br>🥛 LECHE: refri con la leche · 🧊 CONGEL.: congelador con nuggets crudos<br>🍳 SARTÉN: fríe los nuggets · 🍎 FRUTERO: saca fruta · 🔪 TABLA: pica la fruta<br>🍼 CALENT.: calienta la mamadera · 🗑️ BASURA: bota lo quemado<br>🧸 JUGUETES: caja de juguetes y legos · 🧷 PAÑALES · 🍭 CHUPETES<br>⬜ Mesones grises: dejan cosas guardadas</div>
   <button id="play" class="btn">¡VAMOS!</button>
@@ -72,8 +72,11 @@ const NAME={leche:'LECHE',nug_raw:'NUGGETS CRUDOS',nug:'NUGGETS',quemado:'QUEMAD
 // ---------- personajes ----------
 const SPR_F=["..oooooo..",".ohhhhhho.","ohhhhhhhho","ohhsssshho","osesssseso","osssssssso",".osssmsso.","..ojjjjo..",".ojjjjjjo.","osjjjjjjso","osjJJJJjso",".oJJJJJJo.",".oppppppo.",".opo..opo.",".owo..owo.",".ooo..ooo."];
 const javiImg=CHAR.sprite(PX.who('javiera'));
-const pequeImg=PX.spr(SPR_F.slice(0,12),{o:'#282830',h:'#503020',s:'#f8d0a8',e:'#202028',m:'#c05050',j:'#40b050',J:'#287838'});
-const pequeCry=PX.spr(SPR_F.slice(0,12).map((r,i)=>i===4?"osBsssBso.".slice(0,10):i===6?".osmmmsso.":r),{o:'#282830',h:'#503020',s:'#f8d0a8',e:'#202028',m:'#a03030',B:'#58a8f8',j:'#40b050',J:'#287838'});
+// Valentín (4 años), con pelo de rulos
+const VALE=[".oo.oo.oo.","ohhohhohho","ohHhhHhhHo","ohhssssHho","ohesssseho","osssssssso",".osssmsso."].concat(SPR_F.slice(7,12));
+const VALE_PAL={o:'#282830',h:'#503020',H:'#7a4a2c',s:'#f8d0a8',e:'#202028',m:'#c05050',j:'#40b050',J:'#287838'};
+const pequeImg=PX.spr(VALE,VALE_PAL);
+const pequeCry=PX.spr(VALE.map((r,i)=>i===4?"ohBssssBho":i===6?".osmmmsso.":r),{...VALE_PAL,m:'#a03030',B:'#58a8f8'});
 const BABY=["...oooo...","..ohssso..",".osssssso.",".osesseso.",".osssmsso.","..osssso..",".oyyyyyyo.","osyyyyyyso",".oyyyyyyo.","..oo..oo.."];
 const babyImg=PX.spr(BABY,{o:'#282830',h:'#c08050',s:'#f8d8b8',e:'#202028',m:'#c05050',y:'#f8a8c8'});
 const babyCry=PX.spr(BABY.map((r,i)=>i===3?".oBesseBo.":i===4?".osmmmmso.":r),{o:'#282830',h:'#c08050',s:'#f8d8b8',e:'#202028',m:'#a03030',B:'#58a8f8',y:'#f8a8c8'});
@@ -241,7 +244,7 @@ function draw(){
   legos.forEach(l=>g.drawImage(IC.lego,l.c*TS+6,oy+l.r*TS+6+(l.t<.3?-Math.round((.3-l.t)*20):0)));
   // niños
   kids.forEach(k=>{const x=k.c*TS,y=oy+k.r*TS,cry=k.cry>0||k.orders.some(o=>o.t/o.max<.25);
-    {g.save();g.font='800 4px Nunito, sans-serif';g.textAlign='center';const n=k.id==='peque'?'EL MAYOR':'LA GUAGUA',lw=n.length*2.4+4,lx=Math.max(lw/2+1,Math.min(W-lw/2-1,x+10));g.fillStyle='rgba(30,30,44,.72)';g.fillRect(lx-lw/2,y+TS,lw,5);g.fillStyle='#fff';g.fillText(n,lx,y+TS+3.8);g.restore()}
+    {g.save();g.font='800 4px Nunito, sans-serif';g.textAlign='center';const n=k.id==='peque'?'VALENTÍN':'AMANDA',lw=n.length*2.4+4,lx=Math.max(lw/2+1,Math.min(W-lw/2-1,x+10));g.fillStyle='rgba(30,30,44,.72)';g.fillRect(lx-lw/2,y+TS,lw,5);g.fillStyle='#fff';g.fillText(n,lx,y+TS+3.8);g.restore()}
     if(k.id==='peque'){g.drawImage(cry?pequeCry:pequeImg,x+5,y+2+(cry&&Math.floor(T*8)%2?1:0));R(x+2,y+14,16,4,'#8a5a2c')}
     else{R(x+3,y+2,14,16,'#303040');R(x+4,y+3,12,14,'#f8f8f8');g.drawImage(cry?babyCry:babyImg,x+5,y+4+(cry&&Math.floor(T*8)%2?1:0));R(x+2,y+13,16,3,'#e04848')}
     k.orders.forEach((o,i)=>{const bx=k.id==='peque'?22+i*18:W-40-i*18;bubble(bx,y-14,o)});
