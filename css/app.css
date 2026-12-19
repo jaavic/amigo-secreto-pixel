@@ -54,12 +54,15 @@ canvas{image-rendering:pixelated}
 .tools{display:flex;gap:6px}
 .ic{width:44px;height:44px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font-size:18px;box-shadow:0 2px 0 var(--line2)}
 .ic.off{opacity:.4}
-main{max-width:640px;margin:0 auto;padding:16px 14px 120px}
+main{max-width:640px;margin:0 auto;padding:16px 14px 140px}
 
 /* --- navegación inferior --- */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);background:#fffdf8;border-top:2px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tabs a{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 8px;color:var(--muted);text-decoration:none;font:700 12px var(--b);min-height:60px;transition:color .2s,background .2s}
-.tabs a canvas{width:26px;height:26px;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fffdf8;border-top:2px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabrow{display:grid;grid-template-columns:repeat(5,1fr)}
+/* franja inferior: deja espacio al aviso de Netlify (abajo a la derecha) sin tapar los botones */
+.tabfoot{height:58px;display:flex;align-items:center;padding:0 200px 0 16px;font:700 11px var(--b);color:var(--muted);opacity:.75;border-top:1px dashed var(--line);white-space:nowrap;overflow:hidden}
+.tabs a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 2px 5px;color:var(--muted);text-decoration:none;font:700 11px var(--b);min-height:50px;border-radius:12px;transition:color .2s,background .2s}
+.tabs a canvas{width:22px;height:22px;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
 .tabs a.on{color:var(--green);background:var(--mint)}.tabs a.on canvas{transform:translateY(-2px) scale(1.12)}
 @media(min-width:720px){.tabs{left:50%;right:auto;width:640px;transform:translateX(-50%);border:2px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0}}
 

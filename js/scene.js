@@ -105,8 +105,8 @@ const Scene=(()=>{
     const actors=new Map(),balls=[],puffs=[],drops=[],flakes=Array.from({length:60},()=>({x:rnd(0,W),y:rnd(0,H),v:rnd(6,14),s:Math.random()<.2?2:1}));
     let introT=intro?8:0;
     // nubes y secreto
-    let found=false;try{found=!!(eggKey&&localStorage.getItem(eggKey))}catch(e){}
-    let stage=found?4:0,weather=0,glow=found?1:0,talkT=6,gTalkT=5;
+    let found=false,lastTap=0;const seenBefore=()=>{try{return!!(eggKey&&localStorage.getItem(eggKey))}catch(e){return false}};
+    let stage=0,weather=0,glow=0,talkT=6,gTalkT=5;
     const clouds=[{x:40,y:44,w:50,vx:2,hx:40},{x:104,y:38,w:58,vx:1.4,hx:104},{x:164,y:46,w:46,vx:1.8,hx:164}];
     // mascotas
     const pets=[];
@@ -117,7 +117,6 @@ const Scene=(()=>{
     mk('charlie','Charlie','bird',true,34,10);mk('ada','Ada','bird',true,168,12);mk('enzo','Enzo','bird',true,120,6);
     const P=id=>pets.find(p=>p.id===id);
     function placeHeaven(){pets.filter(p=>p.heaven).forEach((p,i)=>{const c=clouds[(i+1)%3];p.cloud=c;p.x=c.x+(i%2?8:-8);p.y=p.kind==='dog'?c.y+1:c.y-9;p.tx=p.x;p.ty=p.y;p.t=rnd(1,3)})}
-    if(found)placeHeaven();
     function fit(){const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;S=Math.max(2,2*Math.round(r.width*dpr/W/2));cv.width=W*S;cv.height=H*S}
     const ro=new ResizeObserver(fit);ro.observe(cv);fit();
     function sync(){
@@ -181,11 +180,15 @@ const Scene=(()=>{
     }
     function tapClouds(){
       S_()?.sparkle?.();
+      const now=performance.now();
+      // hay que tocarlas seguido: si pasan más de 2,5 s entre toques, vuelve a empezar
+      if(stage<4&&stage>0&&now-lastTap>2500){stage=0;weather=0}
+      lastTap=now;
       if(stage<4){stage++;
         if(stage===1)toastIn('☁️');
         if(stage===2){weather=1}
         if(stage===3){weather=2}
-        if(stage===4){weather=0;found=true;try{eggKey&&localStorage.setItem(eggKey,'1')}catch(e){}onEgg&&onEgg();S_()?.fanfare?.();
+        if(stage===4){weather=0;const first=!seenBefore();found=true;try{eggKey&&localStorage.setItem(eggKey,'1')}catch(e){}onEgg&&onEgg(first);S_()?.fanfare?.();
           placeHeaven();setTimeout(()=>{say(P('albert'),'¡Hola! ¡Aquí estamos!',3);},900);setTimeout(()=>petTalk(),3500)}
       }else{weather=(weather+1)%3}
       clouds.forEach(c=>c.kick=1.2+stage*.6);
@@ -288,7 +291,7 @@ const Scene=(()=>{
       if(hit){introT=0;hit.st='jump';hit.t=.8;onTap&&onTap(hit.id);return}
       const me=actors.get(meId);if(me&&y>GY0-6){me.st='walk';me.tx=Math.max(10,Math.min(190,x));me.ty=Math.max(GY0+2,Math.min(GY1-2,y));me.chat=null}
     });
-    return{sync,say:(id,txt)=>{const s=actors.get(id);if(s)say(s,txt,3)},pause:p=>{vis=!p},destroy:()=>{alive=false;cancelAnimationFrame(raf);ro.disconnect();io.disconnect()}};
+    return{get eggStage(){return stage},resetEgg:()=>{stage=0;weather=0;found=false;lastTap=0;pets.filter(p=>p.heaven).forEach(p=>p.say=null)},sync,say:(id,txt)=>{const s=actors.get(id);if(s)say(s,txt,3)},pause:p=>{vis=!p},destroy:()=>{alive=false;cancelAnimationFrame(raf);ro.disconnect();io.disconnect()}};
   }
   return{create};
 })();

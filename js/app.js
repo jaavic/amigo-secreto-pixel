@@ -62,7 +62,7 @@ const RETOS={
   piloto:[['piloto_1','Aterriza 12 aeronaves en un turno',d=>d.landed>=12],['piloto_2','Haz despegar 5 aviones',d=>d.departures>=5],['piloto_3','Llega al nivel 3',d=>d.level>=3],['piloto_4','Haz 350 puntos',d=>d.score>=350],['piloto_5','Despega 3 y aterriza 10 en el mismo turno',d=>d.departures>=3&&d.landed>=10]],
   mama:[['mama_1','Atiende 14 pedidos',d=>d.served>=14],['mama_2','Llega a la hora de dormir (2:00 completos)',d=>d.completed],['mama_3','Ordena 5 legos',d=>d.legos>=5],['mama_4','Haz 350 puntos',d=>d.score>=350],['mama_5','Termina con máximo 2 pedidos fallados',d=>d.completed&&d.fails<=2]],
   vicente:[['vicente_1','Mete un putt',d=>d.holed>=1],['vicente_2','Da en el centro de una diana',d=>d.bull>=1],['vicente_3','Haz un ace al blanco en el saque',d=>d.ace>=1],['vicente_4','Suma 450 en el circuito',d=>d.score>=450],['vicente_5','10 voleas perfectas en un circuito',d=>d.perf>=10],['vicente_6','Gana el passing shot',d=>d.winner>=1]]};
-const EGG_PTS=[100,60,40,20],HINTS=[['2026-12-21','lunes 21','Está en la pantalla principal.'],['2026-12-22','martes 22','Los personajes y el entorno son interactivos.'],['2026-12-23','miércoles 23','Las nubes son interactivas.']];
+const EGG_PTS=[100,60],EGG_COMPETE=['dani','marion'],HINTS=[['2026-12-21','lunes 21','Está en la pantalla principal.'],['2026-12-22','martes 22','Los personajes y el entorno son interactivos.'],['2026-12-23','miércoles 23','Las nubes son interactivas.']];
 const RETO_PTS=40,GUESS_PTS=150,CH={PLAY:10,AWAY:120,HOME:60,TIE:40};
 const retosFor=(day,pid,game)=>{const r=rng(hash('r'+day+pid));return (RETOS[game]||[]).slice().sort(()=>r()-.5).slice(0,2)};
 // ================= estado =================
@@ -90,7 +90,8 @@ function standings(){
   for(const id in t)t[id].total=t[id].prog+t[id].chal+t[id].guess+t[id].egg;
   return t;
 }
-const eggOrder=()=>(D.eggRank||[]).filter(e=>e.status==='aprobado').sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+const eggAll=()=>(D.eggRank||[]).filter(e=>e.status==='aprobado').sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+const eggOrder=()=>(D.eggRank||[]).filter(e=>e.status==='aprobado'&&EGG_COMPETE.includes(e.player_id)).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
 const medal=b=>b>=190?'Diamante':b>=150?'Oro':b>=100?'Plata':b>=50?'Bronce':'—';
 
 // ================= UI básica =================
@@ -116,7 +117,7 @@ async function start(){
     if(!r.me){show('vNoInvite');return}
     me=r.me;if(loginScene){loginScene.destroy();loginScene=null}
     show('vHome');await Backend.forfeitStale();await Backend.claimGifts();await refresh(true);freshStart();route();
-    scene=Scene.create($('scene'),{getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id)})),meId:me,intro:!ls.get('asp_intro_'+me),onTap:tapActor,eggKey:'asp_egg_'+me,onEgg:()=>{FX.confetti(160,.5,.2);toast('✨ ¡Descubriste el secreto de las nubes! Anótalo en el desafío principal','good',5000)}});
+    scene=Scene.create($('scene'),{getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id)})),meId:me,intro:!ls.get('asp_intro_'+me),onTap:tapActor,eggKey:'asp_egg_'+me,onEgg:first=>{FX.confetti(160,.5,.2);if(first)toast('✨ ¡Descubriste el secreto de las nubes! '+(EGG_COMPETE.includes(me)?'Anótalo en el desafío principal':'Cuéntalo en el desafío principal (tú juegas por diversión)'),'good',5000)}});
     ls.set('asp_intro_'+me,'1');
     Backend.onChange(debounce(()=>{if(!ctx)refresh()},800));
     setInterval(()=>{if(!ctx)refresh()},45000);
@@ -215,14 +216,14 @@ function renderEgg(){
   const hints=HINTS.map(([d,lbl,t],i)=>today>=d?`<div class="hint${today===d?' new':''}"><b>Pista ${i+1}</b><span>${esc(t)}</span></div>`:`<div class="hint lock"><b>Pista ${i+1}</b><span>Se revela el ${lbl}</span></div>`).join('');
   const found=order.length?`<p class="muted sm" style="margin-top:8px">Ya lo encontraron: ${order.map((e,i)=>esc(P(e.player_id).name)+' ('+(i+1)+'º)').join(', ')}</p>`:'';
   let body;
-  if(mine&&mine.status==='aprobado')body=`<div class="status aprobado">🏆 ¡Lo encontraste! Quedaste ${pos+1}º y ganaste +${EGG_PTS[pos]||0} pts.</div>`;
+  if(mine&&mine.status==='aprobado')body=EGG_COMPETE.includes(me)?`<div class="status aprobado">🏆 ¡Lo encontraste! Quedaste ${pos+1}º y ganaste +${EGG_PTS[pos]||0} pts.</div>`:`<div class="status aprobado">🎉 ¡Lo encontraste! (Tú juegas por diversión, sin puntos.)</div>`;
   else if(mine&&mine.status==='pendiente'&&eggMode!=='si')body=`<div class="status pendiente">⏳ Tu respuesta está en revisión. Javiera la va a revisar.<br><small class="muted">"${esc(mine.answer)}"</small></div><button class="btn ghost sm" id="eggEdit" style="margin-top:8px">Cambiar mi respuesta</button>`;
   else{
     body=(mine&&mine.status==='rechazado'?'<div class="status rechazado">Esa no era. ¡Sigue buscando!</div>':'')+`<div class="yn"><button class="btn ${eggMode==='si'?'on':''}" id="eggYes">Sí</button><button class="btn ghost ${eggMode==='no'?'on':''}" id="eggNo">No</button></div>`;
     if(eggMode==='si')body+=`<label class="sm" for="eggTxt"><b>¿Qué encontraste?</b> Explica qué hiciste y qué pasó.</label><textarea id="eggTxt" maxlength="500" placeholder="Cuéntalo con detalle…" style="margin-top:6px"></textarea><button class="btn" id="eggSend" style="margin-top:8px">Enviar para revisión</button>`;
     if(eggMode==='no')body+=`<p class="sm"><b>¡Sigue buscando!</b> Hay algo escondido en esta página. Mira las pistas.</p>`;
   }
-  el.innerHTML=`<small class="kicker">⭐ DESAFÍO PRINCIPAL</small><h3 style="margin:4px 0 2px">¿Encontraste el easter egg?</h3><p class="muted sm">Gana quien lo encuentre primero: +${EGG_PTS.join(', +')} pts según el orden.</p>${body}<div class="hints">${hints}</div>${found}`;
+  el.innerHTML=`<small class="kicker">⭐ DESAFÍO PRINCIPAL</small><h3 style="margin:4px 0 2px">¿Encontraste el easter egg?</h3><p class="muted sm">Compiten Dani y Marion: quien lo encuentre primero gana +${EGG_PTS[0]} pts y el segundo +${EGG_PTS[1]}. Javi y Vicente pueden buscarlo por diversión.</p>${body}<div class="hints">${hints}</div>${found}`;
   if(keep&&$('eggTxt'))$('eggTxt').value=keep;
   if($('eggYes'))$('eggYes').onclick=()=>{eggMode='si';renderEgg();setTimeout(()=>$('eggTxt')?.focus(),50)};
   if($('eggNo'))$('eggNo').onclick=()=>{eggMode='no';renderEgg()};
@@ -231,8 +232,8 @@ function renderEgg(){
     try{$('eggTxt').blur();await Backend.submitEgg(t);eggMode=null;FX.S.sparkle();toast('¡Enviado! Javiera lo va a revisar','good');await refresh()}catch(e){toast(e.message,'bad')}};
 }
 function renderEggRank(){
-  const order=eggOrder(),pend=(D.eggRank||[]).filter(e=>e.status==='pendiente');
-  $('eggRank').innerHTML=`<h3>⭐ Ranking del easter egg</h3>${order.length?`<div class="list">${order.map((e,i)=>`<div class="erow"><span class="pos">${i+1}º</span><span class="cv" data-p="${esc(e.player_id)}"></span><span><b>${esc(P(e.player_id).name)}</b><br><small class="muted">${new Date(e.created_at).toLocaleString('es-CL',{timeZone:'America/Santiago',weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small></span><b class="pts">+${EGG_PTS[i]||0}</b></div>`).join('')}</div>`:'<p class="muted">Nadie lo ha encontrado todavía.</p>'}${pend.length?`<p class="muted sm" style="margin-top:8px">En revisión: ${pend.map(e=>esc(P(e.player_id).name)).join(', ')}</p>`:''}`;
+  const order=eggOrder(),fun=eggAll().filter(e=>!EGG_COMPETE.includes(e.player_id)),pend=(D.eggRank||[]).filter(e=>e.status==='pendiente');
+  $('eggRank').innerHTML=`<h3>⭐ Ranking del easter egg</h3>${order.length?`<div class="list">${order.map((e,i)=>`<div class="erow"><span class="pos">${i+1}º</span><span class="cv" data-p="${esc(e.player_id)}"></span><span><b>${esc(P(e.player_id).name)}</b><br><small class="muted">${new Date(e.created_at).toLocaleString('es-CL',{timeZone:'America/Santiago',weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small></span><b class="pts">+${EGG_PTS[i]||0}</b></div>`).join('')}</div>`:'<p class="muted">Ni Dani ni Marion lo han encontrado todavía.</p>'}${fun.length?`<p class="muted sm" style="margin-top:8px">También lo encontraron (por diversión): ${fun.map(e=>esc(P(e.player_id).name)).join(', ')}</p>`:''}${pend.length?`<p class="muted sm" style="margin-top:8px">En revisión: ${pend.map(e=>esc(P(e.player_id).name)).join(', ')}</p>`:''}`;
   fillAv($('eggRank'));
 }
 function renderEggAdmin(box){
@@ -461,6 +462,7 @@ function go(t,silent){
   if(!silent)FX.S.tab();scrollTo({top:0,behavior:'smooth'});
   if(D){if(t==='ranking')renderRanking();if(t==='perfil'){draft=null;renderPerfil()}}
   scene&&scene.pause(t!=='inicio');
+  if(scene&&t==='inicio'&&prev!==next)scene.resetEgg();
 }
 addEventListener('hashchange',route);
 $('musicBtn').classList.toggle('off',!FX.music);$('muteBtn').classList.toggle('off',FX.muted);
@@ -481,8 +483,9 @@ async function openGame(game,c){
 }
 async function closeGame(){
   const cu=$('curtain');cu.classList.remove('go');void cu.offsetWidth;cu.classList.add('go');
-  await FX.sleep(380);frame.classList.remove('on');frame.src='about:blank';document.body.style.overflow='';FX.pauseMusic(false);scene&&scene.pause(tab!=='inicio');
+  await FX.sleep(380);frame.classList.remove('on');frame.src='about:blank';document.body.style.overflow='';FX.pauseMusic(false);scene&&scene.pause(tab!=='inicio');if(scene&&tab==='inicio')scene.resetEgg();
 }
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&scene&&tab==='inicio'&&!frame.classList.contains('on'))scene.resetEgg()});
 async function afterPoints(){const n=await Backend.claimGifts();await refresh();if(n)setTimeout(showGifts,500)}
 async function sendChallenge(score,data){if(ctx.sent)return ctx.res;ctx.sent=true;ctx.res=Backend.submitChallengeScore(ctx.id,score,data).catch(e=>{toast(e.message,'bad');return null});return ctx.res}
 addEventListener('message',async e=>{
