@@ -25,9 +25,13 @@ function Supa(cfg){
       const {data:{session}}=await sb.auth.getSession();
       if(!session)return{user:null,me:null};
       me=err(await sb.rpc('claim_player'));
-      return{user:session.user,me};
+      let want=false;try{want=localStorage.getItem('asp_wantpass')==='1'}catch(e){}
+      const needPass=!!me&&(want||!(session.user.user_metadata||{}).has_password);
+      return{user:session.user,me,needPass,email:session.user.email};
     },
-    async sendLink(email){err(await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}}))},
+    async signIn(email,password){err(await sb.auth.signInWithPassword({email,password}));try{localStorage.removeItem('asp_wantpass')}catch(e){}},
+    async setPassword(password){err(await sb.auth.updateUser({password,data:{has_password:true}}));try{localStorage.removeItem('asp_wantpass')}catch(e){}},
+    async sendLink(email){try{localStorage.setItem('asp_wantpass','1')}catch(e){}err(await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}}))},
     async verifyCode(email,token){err(await sb.auth.verifyOtp({email,token,type:'email'}))},
     async logout(){await sb.auth.signOut();me=null},
     onAuth(cb){sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')cb(ev)})},

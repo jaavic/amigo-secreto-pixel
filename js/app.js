@@ -100,7 +100,7 @@ function toast(s,kind='',ms=3000){const t=$('toast');t.textContent=s;t.className
 function modal(title,html,btns=[['OK','']],onShow){return new Promise(res=>{$('mTitle').textContent=title;$('mBody').innerHTML=html;const b=$('mBtns');b.innerHTML='';
   btns.forEach(([t,c],i)=>{const x=document.createElement('button');x.className='btn '+(c||'');x.textContent=t;x.onclick=()=>{$('modal').hidden=true;res(i)};b.appendChild(x)});
   $('modal').hidden=false;FX.S.whoosh();onShow&&onShow($('mBody'))})}
-function show(view){['vLogin','vNoInvite','vHome'].forEach(v=>$(v).hidden=v!==view);scrollTo(0,0)}
+function show(view){['vLogin','vSetPass','vNoInvite','vHome'].forEach(v=>$(v).hidden=v!==view);scrollTo(0,0)}
 document.addEventListener('click',e=>{if(e.target.closest('.btn,.seg button,.ops button,.who button,.it,.picks button,.chips button,.sw button'))FX.S.click()});
 document.querySelectorAll('.bicon').forEach(c=>c.getContext('2d').drawImage(CHAR.giftCanvas(),0,0));
 
@@ -111,10 +111,14 @@ async function boot(){
     PLAYERS_DEFAULT.forEach(p=>{const b=document.createElement('button');b.appendChild(avatar(p.id));const s=document.createElement('span');s.textContent=p.name+(p.is_admin?' (admin)':'');b.appendChild(s);b.onclick=async()=>{await Backend.demoLogin(p.id);start()};w.appendChild(b)})}
   await start();
 }
-async function start(){
+let starting=null;
+function start(){return starting||(starting=startNow().finally(()=>{starting=null}))}
+async function startNow(){
+  if(me&&scene)return;
   try{const r=await Backend.init();
     if(!r.user){show('vLogin');if(!loginScene)loginScene=Scene.create($('loginScene'),{getActors:()=>PLAYERS_DEFAULT.map(p=>({id:p.id,name:p.name,look:CHAR.norm(null,p.id)})),meId:null});return}
     if(!r.me){show('vNoInvite');return}
+    if(r.needPass){$('spUser').value=r.email||'';show('vSetPass');setTimeout(()=>$('spPass').focus(),100);return}
     me=r.me;if(loginScene){loginScene.destroy();loginScene=null}
     show('vHome');await Backend.forfeitStale();await Backend.claimGifts();await refresh(true);freshStart();route();
     scene=Scene.create($('scene'),{getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id)})),meId:me,intro:!ls.get('asp_intro_'+me),onTap:tapActor,eggKey:'asp_egg_'+me,onEgg:first=>{FX.confetti(160,.5,.2);if(first)toast('✨ ¡Descubriste el secreto de las nubes! '+(EGG_COMPETE.includes(me)?'Anótalo en el desafío principal':'Cuéntalo en el desafío principal (tú juegas por diversión)'),'good',5000)}});
@@ -133,9 +137,17 @@ function freshStart(){
   ls.set('asp_season',season);
 }
 function debounce(f,ms){let t;return()=>{clearTimeout(t);t=setTimeout(f,ms)}}
-$('sendLink').onclick=async()=>{const em=$('email').value.trim();if(!/^\S+@\S+\.\S+$/.test(em)){$('loginErr').textContent='Escribe un correo válido';return}
-  $('sendLink').disabled=true;$('loginErr').textContent='';try{await Backend.sendLink(em);$('codeBox').hidden=false;toast('¡Listo! Revisa tu correo','good')}catch(e){$('loginErr').textContent=e.message}finally{$('sendLink').disabled=false}};
-$('verify').onclick=async()=>{try{await Backend.verifyCode($('email').value.trim(),$('code').value.trim());await start()}catch(e){$('loginErr').textContent='Código incorrecto o vencido'}};
+const authMsg=m=>/invalid login/i.test(m)?'Correo o contraseña incorrectos. Si es tu primera vez, pide la invitación aquí abajo 👇':/not confirmed/i.test(m)?'Primero abre la invitación que te llegó al correo.':/rate|seconds|security purposes/i.test(m)?'Espera un poquito antes de pedir otra invitación (unos minutos).':/at least|characters|weak/i.test(m)?'La contraseña debe tener al menos 6 caracteres.':/same/i.test(m)?'Esa ya es tu contraseña actual. Elige otra o entra con ella.':m;
+const validMail=em=>/^\S+@\S+\.\S+$/.test(em);
+$('loginForm').onsubmit=async e=>{e.preventDefault();const em=$('email').value.trim(),pw=$('pass').value;if(!validMail(em)){$('loginErr').textContent='Escribe un correo válido';return}
+  $('loginBtn').disabled=true;$('loginErr').textContent='';try{await Backend.signIn(em,pw);await start()}catch(er){$('loginErr').textContent=authMsg(er.message)}finally{$('loginBtn').disabled=false}};
+$('sendLink').onclick=async()=>{const em=$('email').value.trim();if(!validMail(em)){$('loginErr').textContent='Escribe tu correo arriba y vuelve a tocar el botón';$('email').focus();return}
+  $('sendLink').disabled=true;$('loginErr').textContent='';try{await Backend.sendLink(em);$('codeBox').hidden=false;toast('¡Listo! Revisa tu correo','good')}catch(er){$('loginErr').textContent=authMsg(er.message)}finally{$('sendLink').disabled=false}};
+$('verify').onclick=async()=>{try{await Backend.verifyCode($('email').value.trim(),$('code').value.trim());await start()}catch(er){$('loginErr').textContent='Código incorrecto o vencido'}};
+$('passForm').onsubmit=async e=>{e.preventDefault();const a=$('spPass').value,b=$('spPass2').value;
+  if(a.length<6){$('spErr').textContent='Usa al menos 6 caracteres';return}if(a!==b){$('spErr').textContent='Las contraseñas no coinciden';return}
+  $('spBtn').disabled=true;$('spErr').textContent='';try{await Backend.setPassword(a);toast('🔑 ¡Contraseña guardada!','good');await start()}catch(er){$('spErr').textContent=authMsg(er.message)}finally{$('spBtn').disabled=false}};
+$('chPass').onclick=()=>{if(Backend.mode==='demo'){toast('En modo demo no hay contraseñas');return}try{localStorage.setItem('asp_wantpass','1')}catch(e){}location.reload()};
 $('noInvOut').onclick=$('outBtn').onclick=async()=>{await Backend.logout();me=null;location.hash='';location.reload()};
 
 // ================= carga y render =================
