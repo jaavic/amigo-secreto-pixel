@@ -25,13 +25,8 @@
     </form>
     <div class="err" id="loginErr"></div>
     <div class="firsttime">
-      <p class="muted sm"><b>¿Primera vez?</b> (o se te olvidó la clave) Escribe tu correo arriba y te mandamos una invitación para crear tu contraseña.</p>
-      <button class="btn ghost" id="sendLink" type="button">Recibir invitación por correo</button>
-      <div id="codeBox" hidden>
-        <p class="muted sm">📬 Revisa tu correo (y la carpeta de spam) y toca el link. Si te llegó un código de 6 dígitos, escríbelo aquí:</p>
-        <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="Código">
-        <button class="btn ghost" id="verify" type="button">Usar código</button>
-      </div>
+      <p class="muted sm"><b>¿Primera vez?</b> Entra con tu correo y la clave inicial que te dio Javiera. Apenas entres, crearás tu propia contraseña.</p>
+      <p class="muted sm"><b>¿Se te olvidó tu clave?</b> Avísale a Javiera para que la deje de nuevo en la clave inicial.</p>
     </div>
   </div>
   <div class="card login" id="loginDemo" hidden>
@@ -46,7 +41,7 @@
   <div class="card login">
     <form id="passForm" class="login" autocomplete="on">
       <h2>Crea tu contraseña 🔑</h2>
-      <p class="muted">Desde ahora entrarás con tu correo y esta clave. Si tu navegador te ofrece guardarla, dile que sí.</p>
+      <p class="muted">Cambia la clave inicial por una tuya, que solo tú sepas. Desde ahora entrarás con tu correo y esta clave. Si tu navegador te ofrece guardarla, dile que sí.</p>
       <input id="spUser" name="email" type="email" autocomplete="username" readonly aria-label="Correo">
       <input id="spPass" name="new-password" type="password" autocomplete="new-password" minlength="6" placeholder="Nueva contraseña (mínimo 6)" aria-label="Nueva contraseña" required>
       <input id="spPass2" type="password" autocomplete="new-password" minlength="6" placeholder="Repítela" aria-label="Repetir contraseña" required>
