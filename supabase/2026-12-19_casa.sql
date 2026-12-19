@@ -20,7 +20,7 @@ declare pid text := me_id();
 begin
   if pid is null then raise exception 'No autorizado'; end if;
   insert into home_items(uid,owner,item,x,y,flip,updated_at) values ((case when p_item='punta' then 'todos' else pid end)||':'||p_item,pid,p_item,p_x,p_y,coalesce(p_flip,false),now())
-  on conflict (uid) do update set x=excluded.x, y=excluded.y, flip=excluded.flip, updated_at=now();
+  on conflict (uid) do update set owner=excluded.owner, x=excluded.x, y=excluded.y, flip=excluded.flip, updated_at=now();
 end $$;
 
 create or replace function public.remove_home_item(p_item text) returns void

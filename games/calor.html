@@ -285,7 +285,6 @@ $('mute').textContent=PX.muted?'×':'♪';$('mute').onclick=()=>PX.toggleMute($(
 {const b=PX.best('calor').best;if(b)$('mbest').textContent='Tu récord: '+b+' puntos'}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play'&&!paused)$('pause').onclick()});
 addEventListener('px-pause',()=>{paused=true});addEventListener('px-resume',()=>{paused=false;last=performance.now()});
-window.__cs=()=>({gunItem,santa,cfg,wet,HY,F,round,time,gun});
 layoutCam();requestAnimationFrame(loop);
 }
 </script>
