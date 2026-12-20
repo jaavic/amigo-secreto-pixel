@@ -108,7 +108,7 @@ document.querySelectorAll('.bicon').forEach(c=>c.getContext('2d').drawImage(CHAR
 // ================= arranque y login =================
 async function boot(){
   Backend.onAuth(ev=>{if(ev==='SIGNED_IN'&&!me)start()});
-  if(Backend.mode==='demo'&&window.ASP_CONFIG&&ASP_CONFIG.GUEST_HASH)$('guestBox').hidden=false;
+  if(Backend.mode!=='demo'||(window.ASP_CONFIG&&ASP_CONFIG.GUEST_HASH))$('guestBox').hidden=false;
   if(Backend.mode==='demo'){$('loginMail').hidden=true;$('loginDemo').hidden=false;const w=$('demoWho');w.innerHTML='';
     PLAYERS_DEFAULT.forEach(p=>{const b=document.createElement('button');b.appendChild(avatar(p.id));const s=document.createElement('span');s.textContent=p.name+(p.is_admin?' (admin)':'');b.appendChild(s);b.onclick=async()=>{await Backend.demoLogin(p.id);start()};w.appendChild(b)})}
   await start();
@@ -132,8 +132,8 @@ async function startNow(){
     setTimeout(()=>notifyNew(true),900);
     if(window.ASP_CONFIG&&ASP_CONFIG.PREVIEW)$('previewBox').hidden=false;
     // Evento especial "Carta de Albert": solo existe en la versión de prueba (ASP_CONFIG.ALBERT_TEST)
-    if(window.ASP_CONFIG&&ASP_CONFIG.ALBERT_TEST&&typeof Albert!=='undefined'&&Backend.mode==='demo'){
-      Albert.start({me,players:D.players,getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),
+    if(typeof Albert!=='undefined'&&(Backend.mode!=='demo'||(window.ASP_CONFIG&&ASP_CONFIG.ALBERT_TEST))){
+      Albert.start({me,isAdmin:isAdmin(),online:Backend.mode!=='demo'?Backend.client():null,test:Backend.mode==='demo',players:D.players,getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),
         onBusy:b=>{document.body.classList.toggle('albertOn',b);if(scene)scene.pause(b||tab!=='inicio')},
         onFinal:on=>{finalMode=on;document.body.classList.toggle('xmasFinal',on);if(scene){if(on){if(world!=='plaza'){world='plaza'}scene.alFinal(true)}else{scene.alFinal(false);scene.setPlace(placeFor())}}renderWorld()}});
       $('albertAdmin').hidden=!isAdmin();$('albertAdminBtn').onclick=()=>Albert.openAdmin()}

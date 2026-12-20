@@ -91,7 +91,7 @@ const Albert=(()=>{
     if(!s.pull)return'puzzle';const L=s.pull+T.FALL*1000,lt=(t-L)/1000;if(t<L)return'puzzle';if(lt<T.ZOOM)return'cine';if(lt<SCHED.out)return'letter';return'hug'}
   // ---------------------------------------------------------------------------
   async function start(o){opts=o;me=o.me;ensureRoot();
-    srv=o.online?ALBERT.Online(o.online):ALBERT.Test();
+    srv=o.online?ALBERT.Online(o.online,o.me,o.isAdmin):ALBERT.Test();
     S=await srv.get();srv.sub(s=>{S=s});
     if(S&&S.done&&now()>S.done+1500)setFinal(true);
     srv.onEph(d=>{if(d.t==='here'){here[d.id]=performance.now();return}if(d.by===me)return;if(d.t==='grab'||d.t==='drag')net={obj:d.obj,x:d.x??(d.obj==='star'?106:185),y:d.y??(d.obj==='star'?6:56),at:performance.now()};if(d.t==='drop')net=null});
@@ -104,7 +104,7 @@ const Albert=(()=>{
     const ph=computePhase(S,t);
     if(builtRid!==S.rid){const first=builtRid==null;teardown();builtRid=S.rid;if(!first&&!S.done)setFinal(false)}
     if(ph!==phase){onPhase(phase,ph);phase=ph}
-    {const x=$('alX');if(x)x.hidden=ph==='none'}
+    {const x=$('alX');if(x)x.hidden=ph==='none'||(!opts.test&&!opts.isAdmin)}
     if(ph==='countdown')drawCd(t);
     if(['puzzle','cine','letter','hug'].includes(ph))runStage(t,ph);
     if(S.pull&&!S.done&&t>=S.pull+(T.FALL+SCHED.done)*1000&&performance.now()-lastAuto>3000){lastAuto=performance.now();srv.act({type:'complete'})}
@@ -192,15 +192,15 @@ const Albert=(()=>{
   function openAdmin(){if(!srv||!srv.isAdmin||!srv.isAdmin()){alert('Solo la administradora puede abrir este panel.');return}
     let d=$('alAdmin');if(d)return;d=document.createElement('div');d.id='alAdmin';
     const B=(id,txt,cls='')=>`<button data-a="${id}" class="${cls}">${txt}</button>`;
-    d.innerHTML=`<div class="box"><h3>🧪 ADMIN · Evento “Carta de Albert” (prueba)</h3><div class="tip">Todo esto ocurre solo en esta versión de prueba. Nada toca la página en línea ni los datos reales.</div>
+    d.innerHTML=`<div class="box"><h3>🧪 ADMIN · Evento “Carta de Albert” (prueba)</h3><div class="tip">${srv.kind==='test'?'Todo esto ocurre solo en esta versión de prueba. Nada toca la página en línea ni los datos reales.':'Panel solo para ti. Lo que inicies aquí lo ven todos los conectados. Cuando terminen de probar, toca <b>Terminar y limpiar la prueba</b> para que el evento quede listo para el 25 a las 00:00.'}</div>
       <h4>Iniciar</h4><div class="row">${B('start300','Iniciar evento (5 min)','pri')}${B('start10','Iniciar con cuenta de 10 s','pri')}${B('skip','Saltar la cuenta regresiva')}</div>
-      <h4>Activación automática</h4><div class="row">${B('clock','Simular 24 dic · 23:59:50')}${B('clockoff','Volver a la hora real')}</div>
+      ${srv.kind==='test'?`<h4>Activación automática</h4><div class="row">${B('clock','Simular 24 dic · 23:59:50')}${B('clockoff','Volver a la hora real')}</div>`:''}
       <h4>Etapas</h4><div class="row">${B('st:pistas','Pistas')}${B('st:gift','Regalo abriéndose')}${B('st:star','Estrella fugaz')}${B('st:waitDani','Turno de Dani')}${B('st:peek','Carta asomándose')}${B('st:pull','Carta cayendo')}${B('st:cine','Descubren la carta')}${B('st:letter','Lectura de la carta')}${B('st:sign','Firma y huella')}${B('st:hug','Abrazo final')}${B('st:heaven','Bajan del cielo')}</div>
       <h4>Simular a los hermanos</h4><div class="row">${B('as:gift','Marion abre el regalo')}${B('as:star','Javi suelta la estrella')}${B('as:peek','Dani toca la bota')}${B('as:pull','Dani saca la carta')}</div>
       <h4>Probar fuera de orden</h4><div class="row">${B('bad:star','Javi antes que Marion')}${B('bad:peek','Dani antes que Javi')}${B('bad:giftJ','Javi toca el regalo')}</div>
       <h4>Limpiar</h4><div class="row">${B('reset','Reiniciar evento','dan')}${B('clean','Terminar y limpiar la prueba','dan')}${B('close','Cerrar panel')}</div>
       <div class="st" id="alAdmSt"></div>
-      <div class="tip">Para probar la sincronización: abre esta misma página en otras pestañas del navegador y entra como Marion, Dani o Vicente. Lo que haga cada uno se ve al instante en las demás.</div></div>`;
+      <div class="tip">${srv.kind==='test'?'Para probar la sincronización: abre esta misma página en otras pestañas del navegador y entra como Marion, Dani o Vicente.':'Para probar la sincronización: que Marion, Dani y Vicente tengan la página abierta en sus teléfonos.'}</div></div>`;
     root.appendChild(d);
     d.onclick=async e=>{if(e.target===d){d.remove();return}const a=e.target.dataset&&e.target.dataset.a;if(!a)return;let r;
       if(a==='close'){d.remove();return}

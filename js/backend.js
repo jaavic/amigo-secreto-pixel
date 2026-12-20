@@ -29,9 +29,18 @@ function Supa(cfg){
       if(!session)return{user:null,me:null};
       me=err(await sb.rpc('claim_player'));
       let want=false;try{want=localStorage.getItem('asp_wantpass')==='1'}catch(e){}
-      const needPass=!!me&&(want||!(session.user.user_metadata||{}).has_password);
-      return{user:session.user,me,needPass,email:session.user.email};
+      const guest=!!(session.user.user_metadata||{}).guest;
+      const needPass=!!me&&!guest&&(want||!(session.user.user_metadata||{}).has_password);
+      let needName=false;if(guest&&me){const r=await sb.from('players').select('name').eq('id',me).maybeSingle();needName=!(r.data&&r.data.name)}
+      return{user:session.user,me,needPass,needName,email:session.user.email};
     },
+    // ----- entrada de invitado: la clave la valida el servidor (guest_signup), nunca la página -----
+    async guestLogin(pass){let saved=null;try{saved=JSON.parse(localStorage.getItem('asp_guest_cred')||'null')}catch(e){}
+      const r=await sb.rpc('guest_signup',{p_pass:String(pass||''),p_reuse:saved&&saved.email||null});if(r.error)throw new Error(r.error.message);
+      const cred=r.data&&r.data.reuse?saved:r.data;err(await sb.auth.signInWithPassword({email:cred.email,password:cred.password}));
+      try{localStorage.setItem('asp_guest_cred',JSON.stringify({email:cred.email,password:cred.password}))}catch(e){}
+      const meId=err(await sb.rpc('claim_player'));me=meId;const p=await sb.from('players').select('name').eq('id',meId).maybeSingle();return{needName:!(p.data&&p.data.name)}},
+    async setName(name){return err(await sb.rpc('set_guest_name',{p_name:String(name||'')}))},
     async signIn(email,password){err(await sb.auth.signInWithPassword({email,password}));try{localStorage.removeItem('asp_wantpass')}catch(e){}},
     async setPassword(password){err(await sb.auth.updateUser({password,data:{has_password:true}}));try{localStorage.removeItem('asp_wantpass')}catch(e){}},
     async sendLink(email){try{localStorage.setItem('asp_wantpass','1')}catch(e){}err(await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}}))},
@@ -41,11 +50,11 @@ function Supa(cfg){
     async load(){
       const q=t=>sb.from(t).select('*');
       const [players,settings,runs,retos,quiz,challenges,scores,wishes,fund,assignments,guesses,items,looks,eggRank,eggReports,bonus,notes]=await Promise.all([
-        sb.from('players').select('id,name,game,color,is_admin,motto'),q('settings').eq('id',1).maybeSingle(),
+        sb.from('players').select('id,name,game,color,is_admin,motto,is_guest'),q('settings').eq('id',1).maybeSingle(),
         sb.from('runs').select('id,player_id,game,score,pts,day,created_at').order('created_at',{ascending:false}).limit(3000),
         q('retos_done'),q('quiz_answers'),q('challenges').order('created_at',{ascending:false}),q('challenge_scores'),q('wishes').order('created_at'),q('fund'),
         sb.from('assignments').select('giver,receiver'),q('guesses'),sb.from('items').select('id,owner,item,source,opened,created_at').order('created_at'),q('looks'),sb.rpc('egg_ranking'),q('egg_reports'),q('bonus_points'),sb.rpc('my_notes')]);
-      return{players:err(players),settings:{...SETTINGS_DEFAULT,...(err(settings)||{})},runs:err(runs),retos:err(retos),quiz:err(quiz),challenges:err(challenges),scores:err(scores),wishes:err(wishes),fund:err(fund),assignments:err(assignments),guesses:err(guesses),items:err(items),looks:err(looks),eggRank:err(eggRank)||[],eggReports:err(eggReports)||[],bonus:bonus.error?[]:bonus.data,notes:notes.error?[]:notes.data};
+      return{players:err(players).filter(p=>!p.is_guest||p.name),settings:{...SETTINGS_DEFAULT,...(err(settings)||{})},runs:err(runs),retos:err(retos),quiz:err(quiz),challenges:err(challenges),scores:err(scores),wishes:err(wishes),fund:err(fund),assignments:err(assignments),guesses:err(guesses),items:err(items),looks:err(looks),eggRank:err(eggRank)||[],eggReports:err(eggReports)||[],bonus:bonus.error?[]:bonus.data,notes:notes.error?[]:notes.data};
     },
     async submitRun(score,data,retos){return err(await sb.rpc('submit_run',{p_score:Math.round(score),p_data:data,p_retos:retos}))},
     async answerQuiz(choice,ok){err(await sb.rpc('answer_quiz',{p_choice:choice,p_ok:ok}))},
