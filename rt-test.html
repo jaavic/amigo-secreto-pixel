@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>rt test</title><pre id="o">...</pre>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+const o=document.getElementById('o');const log=t=>o.textContent+='\n'+t;
+const C=window.ASP_CONFIG||{};log('cfg '+Object.keys(C).join(','));
+const U=C.SUPABASE_URL||C.url,K=C.SUPABASE_ANON_KEY||C.anon||C.key;
+const a=supabase.createClient(U,K,{auth:{persistSession:false,storageKey:'ta'}}),b=supabase.createClient(U,K,{auth:{persistSession:false,storageKey:'tb'}});
+const ca=a.channel('plaza-asp-test',{config:{broadcast:{self:false}}}),cb=b.channel('plaza-asp-test',{config:{broadcast:{self:false}}});
+cb.on('broadcast',{event:'m'},p=>log('B RECIBIO '+JSON.stringify(p.payload)));
+ca.subscribe((s,e)=>log('A '+s+(e?' '+e.message:'')));cb.subscribe((s,e)=>log('B '+s+(e?' '+e.message:'')));
+setTimeout(()=>ca.send({type:'broadcast',event:'m',payload:{hola:1}}).then(r=>log('send '+r)),4000);
+</script>
