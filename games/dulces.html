@@ -38,7 +38,9 @@
 <div id="pauseOv" class="overlay hidden">
   <div class="title">PAUSA</div>
   <button id="resume" class="btn">▶ SEGUIR</button>
-  <div class="btns"><button class="btn alt" id="phome">◀ VOLVER</button></div>
+  <button id="saveExit" class="btn alt">💾 GUARDAR Y SALIR</button>
+  <div class="best" id="saveTxt" style="margin-top:6px"></div>
+  <div class="btns"><button class="btn alt" id="phome">◀ SALIR SIN GUARDAR</button></div>
 </div>
 </div>
 <script src="../js/carols.js"></script>
@@ -233,7 +235,7 @@ function levelWin(){st='win';stats.levels++;SFX.level&&SFX.level();const bonus=m
   anim={k:'wait',t:2.2,then:()=>startLevel(level+1)}}
 function levelLose(){st='over';SFX.bad();
   const left=goalList().filter(x=>x.have<x.need).map(x=>x.k==='score'?'faltaron '+(x.need-x.have)+' pts':x.k==='ice'?'quedó hielo':x.k==='coal'?'faltaron '+(x.need-x.have)+' carbones':'faltaron '+(x.need-x.have)+' '+NAMES[x.t]);
-  const isNewMax=level>maxLv;maxLv=Math.max(maxLv,level);
+  const isNewMax=level>maxLv;maxLv=Math.max(maxLv,level);/* empezar desde el 1 nunca baja maxLv */
   PX.report('dulces',{score,level,from:fromLv,levels:stats.levels,specials:stats.specials,maxCascade:stats.maxCascade});
   setTimeout(()=>endScreen(left,isNewMax),900)}
 function endScreen(left,isNewMax){PX.music.stop();const b=PX.best('dulces',score);let ov=$('endOv');if(!ov){ov=document.createElement('div');ov.id='endOv';ov.className='overlay';$('wrap').appendChild(ov)}
@@ -417,7 +419,9 @@ $('play').onclick=()=>{PX.initAudio();SFX.click();$('menu').classList.add('hidde
 $('resumeLv').onclick=()=>{PX.initAudio();SFX.click();$('menu').classList.add('hidden');start(maxLv)};
 if(maxLv>1){$('resumeLv').textContent='▶ RETOMAR NIVEL '+maxLv;$('resumeLv').hidden=false;$('play').textContent='↺ DESDE EL NIVEL 1'}
 $('mhome').onclick=$('phome').onclick=PX.home;
-$('pause').onclick=()=>{if(st==='menu'||st==='over')return;paused=true;PX.music.stop();$('pauseOv').classList.remove('hidden')};
+$('pause').onclick=()=>{if(st==='menu'||st==='over')return;paused=true;PX.music.stop();$('saveTxt').textContent='Guardas el nivel '+level+' para retomarlo después. Tu nivel más alto nunca se borra.';$('pauseOv').classList.remove('hidden')};
+// guardar y salir: registra el nivel al que llegaste (y los puntos hasta ahora) sin tener que perder
+$('saveExit').onclick=()=>{SFX.click();maxLv=Math.max(maxLv,level);st='over';PX.report('dulces',{score,level,from:fromLv,saved:true,levels:stats.levels,specials:stats.specials,maxCascade:stats.maxCascade});PX.best('dulces',score);setTimeout(PX.home,250)};
 $('resume').onclick=()=>{paused=false;PX.music.start('jingle',.14);last=performance.now();$('pauseOv').classList.add('hidden')};
 $('mute').textContent=PX.muted?'×':'♪';$('mute').onclick=()=>PX.toggleMute($('mute'));
 {const b=PX.best('dulces').best;$('mbest').textContent=(b?'Tu récord: '+b+' puntos':'')+(maxLv>1?(b?' · ':'')+'Nivel más alto: '+maxLv:'')}
