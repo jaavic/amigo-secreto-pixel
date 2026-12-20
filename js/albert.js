@@ -12,7 +12,7 @@ const Albert=(()=>{
     javiera:'Hay luces que, cuando son fugaces, abandonan el cielo para cumplir un deseo.',
     dani:'Bajo el calor de la chimenea, la carta espera a quien sepa encontrarla.'};
   const NAMES={marion:'Marion',javiera:'Javi',dani:'Dani',vicente:'Vicente'};
-  let srv=null,me=null,opts=null,S=null,root=null,scene=null,builtRid=null,phase='none',raf=0,lastAuto=0,net=null,here={},hereT=0,cineOn=false,hugOn=false,letterMode=null,leaving=0,musicSoft=false;
+  let srv=null,me=null,opts=null,S=null,finalShown=null,heavenOn=false,root=null,scene=null,builtRid=null,phase='none',raf=0,lastAuto=0,net=null,here={},hereT=0,cineOn=false,hugOn=false,letterMode=null,leaving=0,musicSoft=false;
   const $=id=>document.getElementById(id);
   const css=`
 #alRoot{position:fixed;inset:0;z-index:400;pointer-events:none;font-family:Nunito,system-ui,sans-serif}
@@ -71,18 +71,24 @@ const Albert=(()=>{
 #alAdmin .st{font-size:12px;background:#f3e6d2;border-radius:10px;padding:8px 10px;margin-top:6px;white-space:pre-wrap;font-family:ui-monospace,monospace}
 #alAdmin .tip{font-size:12px;color:#7a6050;margin-top:8px;line-height:1.4}
 @keyframes alIn{from{opacity:0}to{opacity:1}}
+#alBye{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 40%,rgba(255,236,190,.35),rgba(30,16,22,.55));opacity:0;transition:opacity 1.6s ease}
+#alBye.on{opacity:1}
+#alBye .card{max-width:400px;text-align:center;border-radius:20px;padding:26px 22px;background:linear-gradient(180deg,#fff8ea,#f6e6c6);color:#5a2a2a;box-shadow:0 20px 60px rgba(0,0,0,.35),inset 0 0 0 2px rgba(200,150,70,.4)}
+#alBye .tree{font-size:40px;margin-bottom:6px}#alBye h2{margin:0 0 10px;font-size:28px;color:#8a2030;line-height:1.15}
+#alBye p{margin:0;font-family:'Caveat','Kalam','Patrick Hand','Bradley Hand','Segoe Print',cursive;font-size:26px;line-height:1.25;color:#4a2e24}
 `;
   // ---------------------------------------------------------------------------
   function ensureRoot(){if(root)return;const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
     try{const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&display=swap';document.head.appendChild(l)}catch(e){}
     root=document.createElement('div');root.id='alRoot';document.body.appendChild(root)}
   const now=()=>srv.now();
-  function computePhase(s,t){if(!s||!s.active)return'none';if(s.done&&t>s.done+20000)return'none';if(t<s.cdEnd)return'countdown';
+  function computePhase(s,t){if(!s||!s.active)return'none';if(s.done&&t>s.done+1500)return'none';if(t<s.cdEnd)return'countdown';
     if(!s.pull)return'puzzle';const L=s.pull+T.FALL*1000,lt=(t-L)/1000;if(t<L)return'puzzle';if(lt<T.ZOOM)return'cine';if(lt<SCHED.out)return'letter';return'hug'}
   // ---------------------------------------------------------------------------
   async function start(o){opts=o;me=o.me;ensureRoot();
     srv=o.online?ALBERT.Online(o.online):ALBERT.Test();
     S=await srv.get();srv.sub(s=>{S=s});
+    if(S&&S.done&&now()>S.done+1500)setFinal(true);
     srv.onEph(d=>{if(d.t==='here'){here[d.id]=performance.now();return}if(d.by===me)return;if(d.t==='grab'||d.t==='drag')net={obj:d.obj,x:d.x??(d.obj==='star'?106:185),y:d.y??(d.obj==='star'?6:56),at:performance.now()};if(d.t==='drop')net=null});
     here[me]=performance.now();
     cancelAnimationFrame(raf);const loop=()=>{try{tick()}catch(e){console.error(e)}raf=requestAnimationFrame(loop)};loop()}
@@ -91,7 +97,7 @@ const Albert=(()=>{
     if(!S.active&&!S.done&&t>=ACT_AT&&performance.now()-lastAuto>3000){lastAuto=performance.now();srv.act({type:'activate'})}
     if(performance.now()-hereT>2500){hereT=performance.now();here[me]=hereT;srv.send({t:"here",id:me})}
     const ph=computePhase(S,t);
-    if(builtRid!==S.rid){teardown();builtRid=S.rid}
+    if(builtRid!==S.rid){const first=builtRid==null;teardown();builtRid=S.rid;if(!first&&!S.done)setFinal(false)}
     if(ph!==phase){onPhase(phase,ph);phase=ph}
     if(ph==='countdown')drawCd(t);
     if(['puzzle','cine','letter','hug'].includes(ph))runStage(t,ph);
@@ -100,6 +106,7 @@ const Albert=(()=>{
   }
   function onPhase(a,b){
     const busy=b!=='none';opts.onBusy&&opts.onBusy(busy);
+    if(busy&&!musicSoft){musicSoft=true;window.FX&&FX.musicLevel&&FX.musicLevel(.085,'greensleeves',true)}
     if(b==='countdown')showCd();else hideCd();
     if(['puzzle','cine','letter','hug'].includes(b))buildStage();else if(b==='none'){if(a==='hug'&&$('alStage'))leave();else teardown(true)}
   }
@@ -115,7 +122,7 @@ const Albert=(()=>{
     root.appendChild(d);cineOn=false;hugOn=false;
     scene=Scene.create($('alCv'),{place:'in',getActors:opts.getActors,meId:me,albert:{onEvt}});
     stageSet(now())}
-  function teardown(all){if(scene){scene.destroy();scene=null}const st=$('alStage');if(st)st.remove();const l=$('alLetter');if(l)l.remove();cineOn=false;hugOn=false;letterMode=null;leaving=0;
+  function teardown(all){if(scene){scene.destroy();scene=null}const st=$('alStage');if(st)st.remove();const l=$('alLetter');if(l)l.remove();cineOn=false;hugOn=false;heavenOn=false;letterMode=null;leaving=0;
     if(musicSoft){musicSoft=false;window.FX&&FX.musicLevel&&FX.musicLevel(null)}if(all){const c=$('alCd');if(c)c.remove()}}
   function can(t){const s=S,a=k=>s[k]?(t-s[k])/1000:-1;return{
     gift:me==='marion'&&t>=s.cdEnd&&!s.gift,
@@ -135,8 +142,8 @@ const Albert=(()=>{
     const L=S.pull?S.pull+T.FALL*1000:Infinity,lt=(t-L)/1000;const stg=$('alStage');if(stg)stg.classList.toggle('solved',lt>=0);
     if(lt>=0&&!cineOn&&lt<SCHED.hug){cineOn=true;scene.alCine(Math.min(lt,T.ZOOM+.5))}
     if(lt>=SCHED.hug&&!hugOn){hugOn=true;if(!cineOn){cineOn=true;scene.alCine(T.ZOOM+.5)}scene.alHug(lt-SCHED.hug)}
-    if(lt>=T.ZOOM-.4&&!musicSoft){musicSoft=true;window.FX&&FX.musicLevel&&FX.musicLevel(.085,'silent')}
-    if(lt>=T.ZOOM&&lt<SCHED.out+T.ZOOM_DUR+.5)runLetter(lt);else{const l=$('alLetter');if(l&&lt>=SCHED.out+T.ZOOM_DUR+.5)l.remove()}
+    if(lt>=SCHED.heaven&&!heavenOn){heavenOn=true;scene.alHeaven(lt-SCHED.heaven);window.FX&&FX.musicLevel&&FX.musicLevel(.09,'paz',true)}
+    if(lt>=T.ZOOM&&lt<SCHED.out+3.2)runLetter(lt);else{const l=$('alLetter');if(l&&lt>=SCHED.out+3.2)l.remove()}
   }
   // ----------------------------- la carta -----------------------------
   const PAW=`<svg class="alPaw" viewBox="0 0 100 100" aria-hidden="true"><defs><filter id="alInk" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="7" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="6"/><feGaussianBlur stdDeviation=".35"/></filter>
@@ -166,9 +173,15 @@ const Albert=(()=>{
     if(lt>=SCHED.paw&&!paw.classList.contains('on'))paw.classList.add('on');
     if(focus&&scroll){const target=Math.max(0,focus.offsetTop+focus.offsetHeight-scroll.clientHeight*.78);scroll.scrollTop+=(target-scroll.scrollTop)*.025}
     // 3) se aleja de vuelta a la escena para el abrazo
-    if(lt>=SCHED.out&&!d.dataset.out){d.dataset.out=1;paper.style.transition=`transform ${T.ZOOM_DUR}s cubic-bezier(.45,.05,.25,1),opacity ${T.ZOOM_DUR}s ease`;paperFromScene(paper,false);paper.style.opacity='0';d.classList.remove('on')}
+    // 3) se desvanece suavemente hacia la escena del abrazo
+    if(lt>=SCHED.out&&!d.dataset.out){d.dataset.out=1;d.style.transition='opacity 3s ease';paper.style.transition='opacity 2.6s ease,transform 3s ease';paper.style.opacity='0';paper.style.transform='scale(.97)';d.classList.remove('on')}
   }
-  function leave(){leaving=1;opts.onBusy&&opts.onBusy(true);const st=$('alStage');if(st){st.style.opacity='0'}setTimeout(()=>{teardown(true);opts.onBusy&&opts.onBusy(false)},3600)}
+  function leave(){leaving=1;opts.onBusy&&opts.onBusy(true);setFinal(true);const st=$('alStage');if(st){st.style.opacity='0'}
+    setTimeout(()=>{teardown(true);opts.onBusy&&opts.onBusy(false);showBye()},3600)}
+  // vuelta al menú: la escena principal queda en el abrazo, con las mascotas del cielo paseando
+  function setFinal(on){if(finalShown===on)return;finalShown=on;opts.onFinal&&opts.onFinal(on);if(!on&&window.FX&&FX.musicLevel)FX.musicLevel(null)}
+  function showBye(){if($('alBye'))return;const d=document.createElement('div');d.id='alBye';d.innerHTML=`<div class="card"><div class="tree">🎄</div><h2>Feliz Navidad<br>y feliz 2027</h2><p>a todos los que son y fueron parte de esta familia 💛</p></div>`;root.appendChild(d);
+    requestAnimationFrame(()=>d.classList.add('on'));const close=()=>{if(d.dataset.c)return;d.dataset.c=1;d.classList.remove('on');setTimeout(()=>d.remove(),1600);window.FX&&FX.musicLevel&&FX.musicLevel(null)};d.onclick=close;setTimeout(close,11000)}
   // ----------------------------- panel ADMIN (solo prueba) -----------------------------
   function openAdmin(){if(!srv||!srv.isAdmin||!srv.isAdmin()){alert('Solo la administradora puede abrir este panel.');return}
     let d=$('alAdmin');if(d)return;d=document.createElement('div');d.id='alAdmin';
@@ -176,7 +189,7 @@ const Albert=(()=>{
     d.innerHTML=`<div class="box"><h3>🧪 ADMIN · Evento “Carta de Albert” (prueba)</h3><div class="tip">Todo esto ocurre solo en esta versión de prueba. Nada toca la página en línea ni los datos reales.</div>
       <h4>Iniciar</h4><div class="row">${B('start300','Iniciar evento (5 min)','pri')}${B('start10','Iniciar con cuenta de 10 s','pri')}${B('skip','Saltar la cuenta regresiva')}</div>
       <h4>Activación automática</h4><div class="row">${B('clock','Simular 24 dic · 23:59:50')}${B('clockoff','Volver a la hora real')}</div>
-      <h4>Etapas</h4><div class="row">${B('st:pistas','Pistas')}${B('st:gift','Regalo abriéndose')}${B('st:star','Estrella fugaz')}${B('st:waitDani','Turno de Dani')}${B('st:peek','Carta asomándose')}${B('st:pull','Carta cayendo')}${B('st:cine','Descubren la carta')}${B('st:letter','Lectura de la carta')}${B('st:sign','Firma y huella')}${B('st:hug','Abrazo final')}</div>
+      <h4>Etapas</h4><div class="row">${B('st:pistas','Pistas')}${B('st:gift','Regalo abriéndose')}${B('st:star','Estrella fugaz')}${B('st:waitDani','Turno de Dani')}${B('st:peek','Carta asomándose')}${B('st:pull','Carta cayendo')}${B('st:cine','Descubren la carta')}${B('st:letter','Lectura de la carta')}${B('st:sign','Firma y huella')}${B('st:hug','Abrazo final')}${B('st:heaven','Bajan del cielo')}</div>
       <h4>Simular a los hermanos</h4><div class="row">${B('as:gift','Marion abre el regalo')}${B('as:star','Javi suelta la estrella')}${B('as:peek','Dani toca la bota')}${B('as:pull','Dani saca la carta')}</div>
       <h4>Probar fuera de orden</h4><div class="row">${B('bad:star','Javi antes que Marion')}${B('bad:peek','Dani antes que Javi')}${B('bad:giftJ','Javi toca el regalo')}</div>
       <h4>Limpiar</h4><div class="row">${B('reset','Reiniciar evento','dan')}${B('clean','Terminar y limpiar la prueba','dan')}${B('close','Cerrar panel')}</div>

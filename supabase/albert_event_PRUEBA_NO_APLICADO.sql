@@ -22,7 +22,7 @@ create or replace function public.albert_act(p jsonb) returns boolean
 language plpgsql security definer set search_path = public as $$
 declare pid text := me_id(); adm boolean; st jsonb; t bigint := (extract(epoch from now())*1000)::bigint;
   actor text; typ text := p->>'type';
-  c_gift int := 2200; c_star int := 3400; c_peek int := 900; c_total int := 164740;  -- ms, iguales a js/albert-server.js
+  c_gift int := 2200; c_star int := 3400; c_peek int := 900; c_total int := 125000;  -- ms, iguales a js/albert-server.js
   act_at bigint := (extract(epoch from timestamptz '2026-12-25 00:00:00 America/Santiago')*1000)::bigint;
 begin
   if pid is null then raise exception 'No autorizado'; end if;

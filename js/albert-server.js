@@ -17,8 +17,10 @@ const ALBERT=(()=>{
     'Todos los días de mi vida fui feliz, y eso fue gracias a ustedes.',
     'Los quiero mucho.'];
   // horario de la lectura, en segundos desde que la carta toca el suelo
-  const SCHED=(()=>{let t=T.ZOOM+T.ZOOM_DUR+1.2;const paras=LETTER.map(p=>{const w=p.split(/\s+/).length,d=Math.max(2.8,w*.44),r={at:t,dur:d};t+=d+1.1;return r});
-    const sig=t+.4,paw=sig+1.9+2.2,pawDur=2.8,hold=paw+pawDur+7,out=hold+5,hug=out+T.ZOOM_DUR,done=hug+24;return{paras,sig,paw,pawDur,out,hug,done}})();
+  // lectura un poco más rápida; ~10 s después de la huella la carta se desvanece hacia el abrazo,
+  // a los pocos segundos bajan Albert y las ninfas del cielo, y luego se vuelve al menú principal
+  const SCHED=(()=>{let t=T.ZOOM+T.ZOOM_DUR+1;const paras=LETTER.map(p=>{const w=p.split(/\s+/).length,d=Math.max(2,w*.3),r={at:t,dur:d};t+=d+.7;return r});
+    const sig=t+.3,paw=sig+1.9+1.8,pawDur=2.8,out=paw+10,hug=out+1.2,heaven=hug+6,done=heaven+16;return{paras,sig,paw,pawDur,out,hug,heaven,done}})();
   const ACT_AT=Date.UTC(2026,11,25,3,0,0); // 25 dic 00:00 en Chile (UTC-3)
   const ORDER=[['gift','marion'],['star','javiera'],['peek','dani'],['pull','dani']];
   const empty=()=>({rid:1,active:false,cdStart:null,cdEnd:null,gift:null,star:null,starPt:null,peek:null,pull:null,pullPt:null,done:null,test:true});
@@ -48,7 +50,7 @@ const ALBERT=(()=>{
     s.star=ago(stage==='star'?0:T.STAR+.5);s.starPt={x:103,y:11};if(stage==='star')return s;
     if(stage==='waitDani')return s;
     s.peek=ago(stage==='peek'?0:T.PEEK+.5);if(stage==='peek')return s;
-    const off={pull:0,cine:L,letter:L+T.ZOOM-.2,sign:L+SCHED.sig-2,hug:L+SCHED.out-.5}[stage]??0;
+    const off={pull:0,cine:L,letter:L+T.ZOOM-.2,sign:L+SCHED.sig-2,hug:L+SCHED.out-.5,heaven:L+SCHED.heaven-1}[stage]??0;
     s.pull=ago(off);s.pullPt={x:185,y:48};return s}
 
   // ---------- adaptador de PRUEBA: estado aislado en este navegador + sincronización entre pestañas ----------

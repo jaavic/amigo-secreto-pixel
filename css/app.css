@@ -414,3 +414,6 @@ body.fsOn{overflow:hidden}
 .doorbtn.out::after{border-top-color:#8a2c2c}
 @keyframes doorBob{50%{margin-top:-4px}}
 body.albertOn{overflow:hidden}
+
+/* evento de Navidad terminado (solo prueba): la escena principal queda quieta en el abrazo */
+body.xmasFinal #ctrl,body.xmasFinal .stools,body.xmasFinal #liveBar,body.xmasFinal #swipeHint,body.xmasFinal #homeInv,body.xmasFinal #doorBtn,body.xmasFinal #chatBar,body.xmasFinal #emotes{display:none!important}

@@ -132,7 +132,8 @@ async function startNow(){
     // Evento especial "Carta de Albert": solo existe en la versión de prueba (ASP_CONFIG.ALBERT_TEST)
     if(window.ASP_CONFIG&&ASP_CONFIG.ALBERT_TEST&&typeof Albert!=='undefined'&&Backend.mode==='demo'){
       Albert.start({me,players:D.players,getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),
-        onBusy:b=>{document.body.classList.toggle('albertOn',b);if(scene)scene.pause(b||tab!=='inicio')}});
+        onBusy:b=>{document.body.classList.toggle('albertOn',b);if(scene)scene.pause(b||tab!=='inicio')},
+        onFinal:on=>{finalMode=on;document.body.classList.toggle('xmasFinal',on);if(scene){if(on){if(world!=='plaza'){world='plaza'}scene.alFinal(true)}else{scene.alFinal(false);scene.setPlace(placeFor())}}renderWorld()}});
       $('albertAdmin').hidden=!isAdmin();$('albertAdminBtn').onclick=()=>Albert.openAdmin()}
     setTimeout(checkXmas,1500);setInterval(checkXmas,15000);setInterval(eggReminder,60000);
     startLive();loadHome();renderWorld();setTimeout(dailyBonus,1200);setTimeout(checkNewItems,4500);if(ls.get('asp_pad')==='0')$('ctrl').classList.add('off');
@@ -491,7 +492,7 @@ const XMAS_AT=new Date('2026-12-24T18:00:00-03:00').getTime();
 const isXmas=()=>Date.now()>=XMAS_AT||ls.get('asp_simxmas')==='1';
 let cineOn=false;
 function checkXmas(){
-  if(!scene||cineOn)return;
+  if(!scene||cineOn||finalMode)return;
   if(isXmas()&&!ls.get('asp_xmas_'+me)){if(!ctx)playCine();return}
   const want=placeFor();if(scene.place!==want)scene.setPlace(want);
 }
@@ -515,7 +516,8 @@ $('simOut').onclick=()=>{ls.del('asp_simxmas');ls.del('asp_xmas_'+me);if(scene)s
 
 // ================= en vivo: moverse y jugar juntos =================
 let world='plaza',peers={},homeList=[],placingId=null,lastMe={};
-const placeFor=()=>world==='home'?'home':(isXmas()&&ls.get('asp_xmas_'+me)?'in':'out');
+let finalMode=false;
+const placeFor=()=>finalMode?'in':world==='home'?'home':(isXmas()&&ls.get('asp_xmas_'+me)?'in':'out');
 const snowKey=()=>'asp_snow_'+me+'_'+clToday();
 let mySnow=0;
 function startLive(){
@@ -582,7 +584,7 @@ $('bChat').onclick=()=>{$('chatBar').hidden=!$('chatBar').hidden;if(!$('chatBar'
 $('chatBar').onsubmit=e=>{e.preventDefault();const t=$('chatIn').value.trim().slice(0,40);if(!t||!scene)return;scene.say(me,t,3.4);Live.send({t:'say',w:world,text:t});$('chatIn').value='';$('chatBar').hidden=true};
 $('bPad').onclick=()=>{$('ctrl').classList.toggle('off');ls.set('asp_pad',$('ctrl').classList.contains('off')?'0':'1')};
 // cambiar de mundo: plaza <-> casa y patio
-function setWorld(w,left,after){if(w===world||!scene||cineOn)return;const cv=$('scene'),fwd=left!=null?left:w==='home';
+function setWorld(w,left,after){if(w===world||!scene||cineOn||finalMode)return;const cv=$('scene'),fwd=left!=null?left:w==='home';
   scene.cancelPlacing();placingId=null;$('emotes').hidden=true;cv.classList.add(fwd?'slideOut':'slideOutR');FX.S.tab&&FX.S.tab();
   setTimeout(()=>{world=w;scene.setPlace(placeFor());after&&after();for(const id in peers)if(peers[id].w!==world)scene.netPos(id,0,0,0,false);
     cv.classList.remove('slideOut','slideOutR');cv.classList.add(fwd?'slideIn':'slideInL');setTimeout(()=>cv.classList.remove('slideIn','slideInL'),420);

@@ -43,13 +43,13 @@ const FX=(()=>{
   // Villancicos clásicos en lista aleatoria (js/carols.js)
   let carol=null;
   function startMusic(){if(!ac||!window.Carols)return;if(!carol)carol=Carols.player(ac,musicG);if(!carol.playing)carol.start()}
-  function playSong(id){if(!music||!ac||!window.Carols)return;if(!carol)carol=Carols.player(ac,musicG);carol.stop();carol.start(id)}
+  function playSong(id,lock){if(!music||!ac||!window.Carols)return;if(!carol)carol=Carols.player(ac,musicG);carol.stop();carol.start(id,lock)}
   function stopMusic(){if(carol)carol.stop()}
   function toggleMusic(){init();music=!music;try{localStorage.setItem('asp_music',music?'1':'0')}catch(e){}music?startMusic():stopMusic();return music}
   function toggleMute(){init();muted=!muted;if(master)master.gain.value=muted?0:.4;try{localStorage.setItem('asp_mute',muted?'1':'0')}catch(e){}return muted}
   function pauseMusic(p){paused=!!p;if(musicG)musicG.gain.setTargetAtTime(paused?0:level,ac.currentTime,.05)}
   // volumen/canción especial (evento de Navidad); null vuelve a lo normal
-  function musicLevel(v,song){level=v==null?.12:v;if(musicG&&ac)musicG.gain.setTargetAtTime(paused?0:level,ac.currentTime,.8);if(song)playSong(song)}
+  function musicLevel(v,song,lock){level=v==null?.12:v;if(musicG&&ac)musicG.gain.setTargetAtTime(paused?0:level,ac.currentTime,.8);if(song)playSong(song,lock);else if(v==null&&carol&&ac){carol.stop();carol.start()}}
   function ctx(){init();return ac?{ac,out:master}:null}
 
   // ---------- confeti ----------
