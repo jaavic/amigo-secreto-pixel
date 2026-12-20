@@ -2,12 +2,21 @@
 const FX=(()=>{
   let ac=null,master=null,musicG=null,muted=false,music=false,musicTimer=null;
   try{muted=localStorage.getItem('asp_mute')==='1';music=localStorage.getItem('asp_music')!=='0'}catch(e){}
+  // Un solo AudioContext para toda la página (los juegos lo comparten, ver games/common.js).
+  // Arreglo del corte de música:
+  //  · En el celular, 'pointerdown' NO cuenta como gesto que permita encender el audio; sí 'pointerup', 'touchend' y 'click'.
+  //  · Si iOS deja el audio 'interrupted' (bloqueo de pantalla, llamada, otro audio) o 'suspended', se reanuda en el siguiente gesto o al volver a la página.
+  //  · Ya no se crean otros AudioContext dentro de los juegos, que eran los que dejaban mudo el de la página.
+  let paused=false,level=.12;
   function init(){
-    if(ac){if(ac.state==='suspended')ac.resume();return}
-    try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=muted?0:.4;master.connect(ac.destination);musicG=ac.createGain();musicG.gain.value=.12;musicG.connect(master)}catch(e){ac=null}
+    if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=muted?0:.4;master.connect(ac.destination);musicG=ac.createGain();musicG.gain.value=paused?0:level;musicG.connect(master);
+        ac.onstatechange=()=>{if(ac.state==='running'&&music)startMusic()}}catch(e){ac=null;return}}
+    if(ac.state!=='running'){try{const r=ac.resume();r&&r.catch&&r.catch(()=>{})}catch(e){}}
     if(music)startMusic();
   }
-  addEventListener('pointerdown',init,{capture:true});
+  ['pointerdown','pointerup','touchend','click','keydown'].forEach(ev=>addEventListener(ev,init,{capture:true,passive:true}));
+  const wake=()=>{if(ac&&!document.hidden&&ac.state!=='running'){try{const r=ac.resume();r&&r.catch&&r.catch(()=>{})}catch(e){}}};
+  document.addEventListener('visibilitychange',wake);addEventListener('pageshow',wake);addEventListener('focus',wake);
   function tone(f,d=.08,type='square',v=.25,f2,at=0,dest){
     if(!ac||muted)return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();
     o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
@@ -33,12 +42,15 @@ const FX=(()=>{
   };
   // Villancicos clásicos en lista aleatoria (js/carols.js)
   let carol=null;
-  function startMusic(){if(!ac||!window.Carols)return;if(!carol)carol=Carols.player(ac,musicG);carol.start()}
+  function startMusic(){if(!ac||!window.Carols)return;if(!carol)carol=Carols.player(ac,musicG);if(!carol.playing)carol.start()}
   function playSong(id){if(!music||!ac||!window.Carols)return;if(!carol)carol=Carols.player(ac,musicG);carol.stop();carol.start(id)}
   function stopMusic(){if(carol)carol.stop()}
   function toggleMusic(){init();music=!music;try{localStorage.setItem('asp_music',music?'1':'0')}catch(e){}music?startMusic():stopMusic();return music}
   function toggleMute(){init();muted=!muted;if(master)master.gain.value=muted?0:.4;try{localStorage.setItem('asp_mute',muted?'1':'0')}catch(e){}return muted}
-  function pauseMusic(p){if(musicG)musicG.gain.value=p?0:.12}
+  function pauseMusic(p){paused=!!p;if(musicG)musicG.gain.setTargetAtTime(paused?0:level,ac.currentTime,.05)}
+  // volumen/canción especial (evento de Navidad); null vuelve a lo normal
+  function musicLevel(v,song){level=v==null?.12:v;if(musicG&&ac)musicG.gain.setTargetAtTime(paused?0:level,ac.currentTime,.8);if(song)playSong(song)}
+  function ctx(){init();return ac?{ac,out:master}:null}
 
   // ---------- confeti ----------
   const cv=document.createElement('canvas');cv.id='confetti';cv.setAttribute('aria-hidden','true');
@@ -59,5 +71,5 @@ const FX=(()=>{
   function count(el,to,dur=900){const from=+el.dataset.v||0;el.dataset.v=to;if(reduce||from===to){el.textContent=to;return}
     const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/dur),v=Math.round(from+(to-from)*(1-Math.pow(1-k,3)));el.textContent=v;if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 
-  return{init,S,playSong,toggleMusic,toggleMute,pauseMusic,confetti,count,get muted(){return muted},get music(){return music},sleep:ms=>new Promise(r=>setTimeout(r,reduce?Math.min(ms,150):ms))};
+  return{init,S,playSong,toggleMusic,toggleMute,pauseMusic,musicLevel,ctx,confetti,count,get muted(){return muted},get music(){return music},sleep:ms=>new Promise(r=>setTimeout(r,reduce?Math.min(ms,150):ms))};
 })();

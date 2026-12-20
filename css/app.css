@@ -413,3 +413,4 @@ body.fsOn{overflow:hidden}
 .doorbtn.out{color:#8a2c2c;border-color:#8a2c2c;box-shadow:0 3px 0 rgba(138,44,44,.3)}
 .doorbtn.out::after{border-top-color:#8a2c2c}
 @keyframes doorBob{50%{margin-top:-4px}}
+body.albertOn{overflow:hidden}

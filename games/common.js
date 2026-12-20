@@ -35,11 +35,14 @@ const PX=(()=>{
   // ---- audio ----
   let ac=null,master=null,muted=false;
   try{muted=localStorage.getItem('asp_mute')==='1'}catch(e){}
+  // Los juegos usan el AudioContext de la página (uno solo): dos contextos a la vez dejaban muda la música de la página en el celular.
   function initAudio(){
-    if(ac){if(ac.state==='suspended')ac.resume();return}
-    try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=muted?0:.35;master.connect(ac.destination)}catch(e){ac=null}
+    if(!ac){let P=null;try{P=window.parent!==window&&window.parent.FX&&window.parent.FX.ctx&&window.parent.FX.ctx()}catch(e){P=null}
+      try{ac=P?P.ac:new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=muted?0:.35;master.connect(P?P.out:ac.destination);if(P)master.gain.value=muted?0:.35/.4}catch(e){ac=null;return}}
+    if(ac.state!=='running'){try{const r=ac.resume();r&&r.catch&&r.catch(()=>{})}catch(e){}}
   }
-  addEventListener('pointerdown',initAudio,true);
+  ['pointerdown','pointerup','touchend','click','keydown'].forEach(ev=>addEventListener(ev,initAudio,{capture:true,passive:true}));
+  addEventListener('pagehide',()=>{try{carol&&carol.stop();if(master)master.disconnect()}catch(e){}});
   function beep(f,d=.08,type='square',v=.3,f2,delay=0,dest){
     if(!ac||muted)return;const t=ac.currentTime+delay,o=ac.createOscillator(),gn=ac.createGain();
     o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);

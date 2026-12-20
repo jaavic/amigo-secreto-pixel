@@ -89,7 +89,9 @@
         const b=song.beat,mN=song.mel[iM],bN=song.bass[iB];
         const tm=mN?t0+mN.t*b:Infinity,tb=bN?t0+bN.t*b:Infinity;
         if(Math.min(tm,tb)>ahead)break;
-        if(tm<=tb){const tri=pass%2===1;note(hz(mN.p),Math.max(tm,ac.currentTime),mN.d*b*.92,tri?'triangle':'square',tri?.55:.38);if(pass>0&&mN.d>=1)note(hz(mN.p+12),tm+.01,mN.d*b*.5,'sine',.12);iM++}
+        const late=ac.currentTime-.08;
+        if(tm<=tb&&tm<late){iM++}else if(tm>tb&&tb<late){iB++}
+        else if(tm<=tb){const tri=pass%2===1;note(hz(mN.p),Math.max(tm,ac.currentTime),mN.d*b*.92,tri?'triangle':'square',tri?.55:.38);if(pass>0&&mN.d>=1)note(hz(mN.p+12),tm+.01,mN.d*b*.5,'sine',.12);iM++}
         else{note(hz(bN.p),Math.max(tb,ac.currentTime),bN.d*b*.9,'triangle',.5);iB++}
         if(iM>=song.mel.length&&iB>=song.bass.length){
           const end=t0+song.len*b;

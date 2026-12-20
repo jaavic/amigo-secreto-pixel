@@ -129,6 +129,11 @@ async function startNow(){
     addEventListener('focus',()=>{if(!ctx)refresh()});
     setTimeout(()=>notifyNew(true),900);
     if(window.ASP_CONFIG&&ASP_CONFIG.PREVIEW)$('previewBox').hidden=false;
+    // Evento especial "Carta de Albert": solo existe en la versión de prueba (ASP_CONFIG.ALBERT_TEST)
+    if(window.ASP_CONFIG&&ASP_CONFIG.ALBERT_TEST&&typeof Albert!=='undefined'&&Backend.mode==='demo'){
+      Albert.start({me,players:D.players,getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),
+        onBusy:b=>{document.body.classList.toggle('albertOn',b);if(scene)scene.pause(b||tab!=='inicio')}});
+      $('albertAdmin').hidden=!isAdmin();$('albertAdminBtn').onclick=()=>Albert.openAdmin()}
     setTimeout(checkXmas,1500);setInterval(checkXmas,15000);setInterval(eggReminder,60000);
     startLive();loadHome();renderWorld();setTimeout(dailyBonus,1200);setTimeout(checkNewItems,4500);if(ls.get('asp_pad')==='0')$('ctrl').classList.add('off');
   }catch(e){console.error(e);show('vLogin');$('loginErr').textContent='Error: '+e.message}
