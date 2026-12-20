@@ -627,7 +627,7 @@ async function itemTap(it){const d=HOME.I[it.item];if(!d)return;
 
 
 // ================= puntos extra, calendario de adviento, cositas diarias y buzón =================
-const BONUS_LBL={santa:'en Santa Express',calor:'en Calurosa Navidad',visita:'por pasar hoy',racha:'🔥 por tu racha',decorar:'por decorar la casa',adorno:'por adornar el árbol',bola:'por la bola de nieve',abrazo:'por el abrazo',juntos:'por jugar juntos en línea',adviento:'del calendario',buzon:'por escribirle a tu amigo secreto'};
+const BONUS_LBL={santa:'en Santa Express',calor:'en Calurosa Navidad',dulces:'en Dulce Navidad',visita:'por pasar hoy',racha:'🔥 por tu racha',decorar:'por decorar la casa',adorno:'por adornar el árbol',bola:'por la bola de nieve',abrazo:'por el abrazo',juntos:'por jugar juntos en línea',adviento:'del calendario',buzon:'por escribirle a tu amigo secreto'};
 async function award(kind,ref,quiet,ask){try{const pts=await Backend.awardBonus(kind,ref,ask);if(pts>0){D.bonus=D.bonus||[];D.bonus.push({player_id:me,day:clToday(),kind,ref:ref||null,pts});if(!quiet){toast(`+${pts} ⭐ ${BONUS_LBL[kind]||''}`,'good',2400);FX.S.coin&&FX.S.coin()}renderAdvent();if(tab==='ranking')renderRanking()}return pts}catch(e){return 0}}
 async function dailyBonus(){const a=await award('visita',null,true),b=await award('racha',null,true);if(a||b)toast(`☀️ ¡Hola de nuevo! +${a+b} ⭐ por entrar hoy`+(streak()>1?` · 🔥 ${streak()} días seguidos`:''),'good',3500)}
 function streak(){const days=new Set((D.bonus||[]).filter(b=>b.player_id===me&&b.kind==='visita').map(b=>b.day));let s=0;const t=new Date(clToday()+'T12:00:00Z');while(days.has(t.toISOString().slice(0,10))){s++;t.setUTCDate(t.getUTCDate()-1)}return s}
@@ -638,6 +638,8 @@ function drawExtraThumb(k,cv){const gx=cv.getContext('2d'),W=cv.width,H=cv.heigh
   if(k==='santa'){const gr=gx.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#0b1236');gr.addColorStop(1,'#34488a');gx.fillStyle=gr;gx.fillRect(0,0,W,H);gx.fillStyle='#fff6d0';gx.beginPath();gx.arc(W-14,12,6,0,7);gx.fill();
     [[8,40,16,12,'#c86a4a'],[30,36,18,16,'#5a7ab8'],[52,42,16,10,'#e8c07a']].forEach(([x,y,w,h,c])=>{F(x,y,w,h,c);F(x-1,y-2,w+2,2,'#fff');F(x+3,y+4,3,3,'#ffd870')});
     F(10,18,14,5,'#d8283a');F(9,23,17,1,'#f2c14a');F(16,12,5,5,'#fff');F(16,10,5,2,'#d8283a');F(30,18,8,4,'#9a6034');F(42,17,8,4,'#9a6034');F(51,17,2,2,'#ff3030')}
+  else if(k==='dulces'){F(0,0,W,H,'#1a2050');const C=['#e8283c','#3cb64a','#ffcc22','#3c8cf0','#c07438','#b04ce0'];for(let y=0;y<5;y++)for(let x=0;x<7;x++){const c=C[(x*3+y*5+(x*y))%6];F(1+x*8,1+y*8,7,7,(x+y)%2?'#2a3060':'#323a70');gx.fillStyle=c;gx.beginPath();gx.arc(4.5+x*8,4.5+y*8,2.6,0,7);gx.fill()}
+    for(let x=0;x<W;x+=4){F(x,0,2,1,'#fff');F(x+2,0,2,1,'#e8283c')}}
   else{const gr=gx.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#3a9ee8');gr.addColorStop(.55,'#bfe8ff');gr.addColorStop(.55,'#7cc858');gr.addColorStop(1,'#6cb84c');gx.fillStyle=gr;gx.fillRect(0,0,W,H);
     gx.fillStyle='#ffe066';gx.beginPath();gx.arc(W-12,11,7,0,7);gx.fill();F(W-17,9,10,2,'#202028');
     F(30,22,14,10,'#f8c8a0');gx.fillStyle='#f8c8a0';gx.beginPath();gx.ellipse(37,30,9,7,0,0,7);gx.fill();F(31,17,12,6,'#ffffff');F(32,12,10,5,'#f8c8a0');F(31,13,12,2,'#202028');F(32,9,10,3,'#e03a3a');F(31,35,13,6,'#e03a3a');F(33,41,3,7,'#f8c8a0');F(38,41,3,7,'#f8c8a0');
@@ -715,7 +717,7 @@ $('muteBtn').onclick=()=>{const m=FX.toggleMute();$('muteBtn').classList.toggle(
 // ================= juegos en marco =================
 const frame=$('frame');
 $('playBtn').onclick=()=>{if(ended()){toast('El concurso ya cerró','bad');return}openGame(myP().game,{kind:'solo'})};
-const EXTRA_GAMES={santa:{file:'games/santa.html',name:'Santa Express',emoji:'🎅',ref:2500,txt:'Guía el trineo por el cielo y lanza a cada chimenea el regalo que pide su letrero. ¡Cada nivel es más difícil!'},calor:{file:'games/calor.html',name:'Calurosa Navidad',emoji:'☀️',ref:4000,txt:'El Viejito Pascuero en traje de baño esquiva el agua. ¡Déjalo empapado antes de que el solazo lo seque!'}};
+const EXTRA_GAMES={santa:{file:'games/santa.html',name:'Santa Express',emoji:'🎅',ref:2500,txt:'Guía el trineo por el cielo y lanza a cada chimenea el regalo que pide su letrero. ¡Cada nivel es más difícil!'},calor:{file:'games/calor.html',name:'Calurosa Navidad',emoji:'☀️',ref:4000,txt:'El Viejito Pascuero en traje de baño esquiva el agua. ¡Déjalo empapado antes de que el solazo lo seque!'},dulces:{file:'games/dulces.html',name:'Dulce Navidad',emoji:'🍬',ref:70000,txt:'Junta 3 o más dulces navideños iguales, arma especiales y cumple la meta de cada nivel antes de quedarte sin movimientos.'}};
 async function openGame(game,c){
   ctx={...c,game,sent:false};FX.pauseMusic(true);scene&&scene.pause(true);FX.S.whoosh();
   const cu=$('curtain');cu.classList.remove('go');void cu.offsetWidth;cu.classList.add('go');
