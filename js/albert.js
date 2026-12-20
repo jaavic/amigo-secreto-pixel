@@ -104,7 +104,7 @@ const Albert=(()=>{
     const ph=computePhase(S,t);
     if(builtRid!==S.rid){const first=builtRid==null;teardown();builtRid=S.rid;if(!first&&!S.done)setFinal(false)}
     if(ph!==phase){onPhase(phase,ph);phase=ph}
-    {const x=$('alX');if(x)x.hidden=ph==='none'||(!opts.test&&!opts.isAdmin)}
+    {const x=$('alX');if(x)x.hidden=ph==='none'||!opts.test}
     if(ph==='countdown')drawCd(t);
     if(['puzzle','cine','letter','hug'].includes(ph))runStage(t,ph);
     if(S.pull&&!S.done&&t>=S.pull+(T.FALL+SCHED.done)*1000&&performance.now()-lastAuto>3000){lastAuto=performance.now();srv.act({type:'complete'})}

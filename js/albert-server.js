@@ -91,9 +91,9 @@ const ALBERT=(()=>{
     ch=sb.channel('albert-asp',{config:{broadcast:{self:false}}});
     ch.on('broadcast',{event:'state'},async()=>{try{const s=await fetch_();subs.forEach(f=>f(s))}catch(e){}}).on('broadcast',{event:'eph'},p=>eph.forEach(f=>f(p.payload))).subscribe();
     setInterval(async()=>{try{const s=await fetch_();subs.forEach(f=>f(s))}catch(e){}},4000);
-    return{kind:'online',isAdmin:()=>!!adm,who:()=>me,now:()=>Date.now()+off,get:fetch_,
-      async act(a){const r=await sb.rpc('albert_act',{p:a});if(r.error)return{ok:false,msg:r.error.message};ch.send({type:'broadcast',event:'state',payload:{}});const s=await fetch_();subs.forEach(f=>f(s));return{ok:!!r.data,state:s}},
-      async admin(op,arg){if(op==='clock')return{ok:false,msg:'En línea se usa la hora real del servidor'};if(op==='stage'){op='set';arg=JSON.stringify(stageState(arg,this.now()))}const r=await sb.rpc('albert_admin',{p_op:op,p_arg:arg==null?null:String(arg)});ch.send({type:'broadcast',event:'state',payload:{}});const s=await fetch_();subs.forEach(f=>f(s));return{ok:!r.error}},
+    return{kind:'online',isAdmin:()=>false,who:()=>me,now:()=>Date.now()+off,get:fetch_,
+      async act(a){a=Object.assign({},a);delete a.as;delete a.force;delete a.cd;const r=await sb.rpc('albert_act',{p:a});if(r.error)return{ok:false,msg:r.error.message};ch.send({type:'broadcast',event:'state',payload:{}});const s=await fetch_();subs.forEach(f=>f(s));return{ok:!!r.data,state:s}},
+      async admin(){return{ok:false,msg:'En línea no hay pruebas del evento'}},
       sub(f){subs.add(f);return()=>subs.delete(f)},send(d){ch.send({type:'broadcast',event:'eph',payload:d})},onEph(f){eph.add(f);return()=>eph.delete(f)}};
   }
   return{T,LETTER,SCHED,ACT_AT,ORDER,reduce,stageState,Test,Online,empty};

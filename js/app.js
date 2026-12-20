@@ -133,10 +133,11 @@ async function startNow(){
     if(window.ASP_CONFIG&&ASP_CONFIG.PREVIEW)$('previewBox').hidden=false;
     // Evento especial "Carta de Albert": solo existe en la versión de prueba (ASP_CONFIG.ALBERT_TEST)
     if(typeof Albert!=='undefined'&&(Backend.mode!=='demo'||(window.ASP_CONFIG&&ASP_CONFIG.ALBERT_TEST))){
-      Albert.start({me,isAdmin:isAdmin(),online:Backend.mode!=='demo'?Backend.client():null,test:Backend.mode==='demo',players:D.players,getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),
-        onBusy:b=>{document.body.classList.toggle('albertOn',b);if(scene)scene.pause(b||tab!=='inicio')},
+      Albert.start({me,isAdmin:Backend.mode==='demo'&&isAdmin(),online:Backend.mode!=='demo'?Backend.client():null,test:Backend.mode==='demo',players:D.players,getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),
+        onBusy:b=>{albertBusy=b;if(b&&cineOn&&cineSkip)cineSkip();document.body.classList.toggle('albertOn',b);if(scene)scene.pause(b||tab!=='inicio')},
         onFinal:on=>{finalMode=on;document.body.classList.toggle('xmasFinal',on);if(scene){if(on){if(world!=='plaza'){world='plaza'}scene.alFinal(true)}else{scene.alFinal(false);scene.setPlace(placeFor())}}renderWorld()}});
-      $('albertAdmin').hidden=!isAdmin();$('albertAdminBtn').onclick=()=>Albert.openAdmin()}
+      // En línea no hay panel ni pruebas: el evento es sorpresa para todos, también para la admin
+      $('albertAdmin').hidden=!(Backend.mode==='demo'&&isAdmin());$('albertAdminBtn').onclick=()=>Albert.openAdmin()}
     setTimeout(checkXmas,1500);setInterval(checkXmas,15000);setInterval(eggReminder,60000);
     startLive();loadHome();renderWorld();setTimeout(dailyBonus,1200);setTimeout(checkNewItems,4500);if(ls.get('asp_pad')==='0')$('ctrl').classList.add('off');
   }catch(e){console.error(e);show('vLogin');$('loginErr').textContent='Error: '+e.message}
@@ -497,9 +498,9 @@ const TABS=['inicio','amigo','desafios','ranking','perfil'];
 // ================= Nochebuena =================
 const XMAS_AT=new Date('2026-12-24T18:00:00-03:00').getTime();
 const isXmas=()=>Date.now()>=XMAS_AT||ls.get('asp_simxmas')==='1';
-let cineOn=false;
+let cineOn=false,albertBusy=false; // el evento de Navidad tiene prioridad sobre la animación de Nochebuena
 function checkXmas(){
-  if(!scene||cineOn||finalMode)return;
+  if(!scene||cineOn||finalMode||albertBusy)return;
   if(isXmas()&&!ls.get('asp_xmas_'+me)){if(!ctx)playCine();return}
   const want=placeFor();if(scene.place!==want)scene.setPlace(want);
 }
@@ -520,7 +521,7 @@ function playCine(){
   if(window.ASP_CONFIG&&ASP_CONFIG.PREVIEW){$('cineX').hidden=false}
   const done=()=>{if(!cineOn||box.className==='out')return;$('cineX').hidden=true;ls.set('asp_xmas_'+me,'1');box.className='out';FX.confetti&&FX.confetti(120,.5,.3);
     setTimeout(()=>{cs&&cs.destroy();box.hidden=true;box.className='';document.body.style.overflow='';cineOn=false;placeDoor();
-      if(scene){scene.setPlace(placeFor());scene.pause(tab!=='inicio')}toast('🎄 ¡Feliz Nochebuena! Ahora estamos todos adentro de la casa','good',5000)},1200)};
+      if(scene){scene.setPlace(placeFor());scene.pause(albertBusy||tab!=='inicio')}if(!albertBusy)toast('🎄 ¡Feliz Nochebuena! Ahora estamos todos adentro de la casa','good',5000)},1200)};
   cineSkip=done;
   cs=Scene.create(cv,{getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),meId:me,
     cine:{meName:myP().name,onCap:(a,b)=>{if(a!==capEl.textContent){capEl.textContent=a;capEl.classList.remove('pop');void capEl.offsetWidth;capEl.classList.add('pop')}subEl.textContent=b},onDone:done}});
