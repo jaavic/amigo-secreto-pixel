@@ -417,3 +417,7 @@ body.albertOn{overflow:hidden}
 
 /* evento de Navidad terminado (solo prueba): la escena principal queda quieta en el abrazo */
 body.xmasFinal #ctrl,body.xmasFinal .stools,body.xmasFinal #liveBar,body.xmasFinal #swipeHint,body.xmasFinal #homeInv,body.xmasFinal #doorBtn,body.xmasFinal #chatBar,body.xmasFinal #emotes{display:none!important}
+
+/* versión de prueba: X para salir de las simulaciones */
+.simX{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;z-index:9999;width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(20,12,18,.65);color:#fff;font:700 18px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.simX:active{transform:scale(.94)}

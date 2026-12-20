@@ -34,6 +34,28 @@
     <p class="muted">Todavía no está conectado a Supabase, así que todo queda guardado solo en este navegador. Elige un jugador para probar; puedes cambiar después para ver los desafíos y el sorteo desde cada lado.</p>
     <div class="who" id="demoWho"></div>
   </div>
+  <div class="card login" id="guestBox" hidden>
+    <form id="guestForm" class="login" autocomplete="off">
+      <h2>Entrada de invitado 🎁</h2>
+      <p class="muted sm">¿Vienes de visita? Entra con la clave de invitado y después eliges tu nombre para jugar, desafiar y aparecer en el ranking.</p>
+      <input id="guestPass" type="password" autocomplete="off" placeholder="Clave de invitado" aria-label="Clave de invitado" required>
+      <button class="btn ghost" type="submit" id="guestBtn">Entrar como invitado</button>
+      <div class="err" id="guestErr"></div>
+    </form>
+  </div>
+</section>
+
+<section class="view" id="vSetName" hidden>
+  <div class="brand big"><canvas class="bicon" width="20" height="20"></canvas><div><b>Amigo Secreto <span class="nw">Cárdenas-Orellana</span></b><small>Navidad 2026 en Chiguayork</small></div></div>
+  <div class="card login">
+    <form id="nameForm" class="login" autocomplete="off">
+      <h2>¿Cómo te llamas? 🎄</h2>
+      <p class="muted">Así te verán los demás en la escena, en los desafíos y en el ranking. Puedes cambiarlo después en tu Perfil.</p>
+      <input id="nameIn" type="text" maxlength="18" placeholder="Tu nombre" aria-label="Tu nombre" required>
+      <button class="btn" type="submit">¡Listo, a jugar!</button>
+      <div class="err" id="nameErr"></div>
+    </form>
+  </div>
 </section>
 
 <section class="view" id="vSetPass" hidden>
@@ -59,6 +81,7 @@
   <div class="cine-cap" id="cineCap"></div>
   <canvas id="cineCv" class="scene"></canvas>
   <div class="cine-sub" id="cineSub"></div>
+  <button class="simX" id="cineX" hidden aria-label="Salir de la simulación">✕</button>
 </div>
 
 <!-- ============ APP ============ -->
@@ -205,6 +228,7 @@
         <div class="row end"><button class="btn ghost" id="lookReset">Deshacer</button><button class="btn" id="lookSave">Guardar</button></div>
       </div>
       <div class="card" id="adminBox" hidden></div>
+      <div class="card stack" id="guestProfile" hidden><h3>Invitado/a</h3><p class="muted sm">No participas del sorteo del amigo secreto, pero sí de los juegos, desafíos y el ranking.</p><button class="btn ghost" id="guestRename">Cambiar mi nombre</button></div>
       <div class="card" id="albertAdmin" hidden><h2>🧪 Pruebas</h2><p class="muted sm">Evento especial de Navidad (solo versión de prueba).</p><button class="btn wine" id="albertAdminBtn">ADMIN</button></div>
       <div class="card preview" id="previewBox" hidden>
         <h3>🧪 Vista previa (solo en esta versión de prueba)</h3>

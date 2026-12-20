@@ -89,7 +89,9 @@ function Demo(){
   const now=()=>new Date().toISOString();
   const need=()=>{if(!me)throw new Error('Elige un jugador')};
   const open=()=>Date.now()<new Date(db.settings.end_at).getTime();
-  const game=p=>PLAYERS_DEFAULT.find(x=>x.id===p).game;
+  const game=p=>(PLAYERS_DEFAULT.find(x=>x.id===p)||{}).game||'';
+  const guests=()=>db.guests||(db.guests=[]);
+  const allPlayers=()=>PLAYERS_DEFAULT.concat(guests().filter(g=>g.name));
   function closeTurn(id,p,score,data){
     const c=db.challenges.find(c=>c.id===id);if(!c)throw new Error('No existe');
     if(c.status==='challenger_playing'&&c.challenger===p){db.scores.push({challenge_id:id,player_id:p,score,data});c.status='waiting_owner';save();return{status:'waiting_owner'}}
@@ -99,7 +101,16 @@ function Demo(){
   }
   return{
     mode:'demo',
-    async init(){return{user:me?{email:'demo'}:null,me}},
+    async init(){const gu=guests().find(g=>g.id===me);return{user:me?{email:'demo'}:null,me,needName:!!(gu&&!gu.name)}},
+    // ----- entrada de invitado (solo versión de prueba): la clave se compara con su huella SHA-256, no se guarda en texto -----
+    async guestLogin(pass){const want=(window.ASP_CONFIG||{}).GUEST_HASH;if(!want)throw new Error('La entrada de invitado no está disponible');
+      const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(pass||'')));const hex=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+      if(hex!==want)throw new Error('Esa no es la clave de invitado');
+      let id=null;try{id=localStorage.getItem('asp_guest_id')}catch(e){}if(!id||!guests().some(g=>g.id===id)){id='inv_'+Math.random().toString(36).slice(2,7);guests().push({id,name:'',game:'',color:'#c08040',guest:true});save();try{localStorage.setItem('asp_guest_id',id)}catch(e){}}
+      await this.demoLogin(id);const gu=guests().find(g=>g.id===id);return{needName:!gu.name}},
+    async setName(name){need();name=String(name||'').trim().replace(/\s+/g,' ').slice(0,18);if(name.length<2)throw new Error('Escribe un nombre de al menos 2 letras');
+      const gu=guests().find(g=>g.id===me);if(!gu)throw new Error('Solo los invitados pueden cambiar su nombre aquí');
+      if(allPlayers().some(p=>p.id!==me&&p.name.toLowerCase()===name.toLowerCase()))throw new Error('Ese nombre ya lo tiene otra persona');gu.name=name;save();return name},
     async demoLogin(p){me=p;try{sessionStorage.setItem('asp2_demo_me',p);localStorage.setItem('asp2_demo_me',p)}catch(e){}},
     async logout(){me=null;try{sessionStorage.removeItem('asp2_demo_me');localStorage.removeItem('asp2_demo_me')}catch(e){}},
     client:()=>null,
@@ -119,7 +130,7 @@ function Demo(){
     async load(){
       const vis=db.scores.filter(s=>s.player_id===me||db.challenges.find(c=>c.id===s.challenge_id)?.status==='done');
       const op=open();
-      return JSON.parse(JSON.stringify({players:PLAYERS_DEFAULT.map(p=>({...p,motto:(db.mottos||{})[p.id]||null})),settings:db.settings,runs:db.runs.slice().reverse(),retos:db.retos,quiz:db.quiz,challenges:db.challenges.slice().reverse(),scores:vis,wishes:db.wishes,fund:db.fund,
+      return JSON.parse(JSON.stringify({players:allPlayers().map(p=>({...p,motto:(db.mottos||{})[p.id]||null})),settings:db.settings,runs:db.runs.slice().reverse(),retos:db.retos,quiz:db.quiz,challenges:db.challenges.slice().reverse(),scores:vis,wishes:db.wishes,fund:db.fund,
         assignments:db.assignments.filter(a=>a.giver===me||!op),guesses:db.guesses.filter(g=>g.player_id===me||!op),items:db.items.filter(i=>i.owner===me).map(({earned_by,...r})=>r),looks:db.looks,
         eggRank:db.eggs.map(({answer,...r})=>r).sort((a,b)=>a.created_at<b.created_at?-1:1),eggReports:db.eggs.filter(e=>e.player_id===me||me==='javiera'),bonus:db.bonus||[],notes:(db.notes||[]).filter(n=>n.to===me||n.from===me).map(n=>({id:n.id,text:n.text,created_at:n.created_at,mine:n.from===me}))}));
     },

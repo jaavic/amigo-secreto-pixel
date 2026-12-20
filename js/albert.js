@@ -62,6 +62,7 @@ const Albert=(()=>{
 #alLetter.open .alEnv{opacity:0}
 .alText,.alSigRow{transition:opacity 1.4s ease 1.6s}
 #alLetter:not(.open) .alText,#alLetter:not(.open) .alSigRow{opacity:0}
+#alX{z-index:9}
 #alAdmin{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(20,10,16,.55);z-index:5}
 #alAdmin .box{width:min(100%,520px);max-height:86vh;overflow:auto;background:#fff8ee;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));color:#3a2a2a;box-shadow:0 -10px 40px rgba(0,0,0,.3)}
 #alAdmin h3{margin:0 0 4px;font-size:17px}#alAdmin h4{margin:14px 0 6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#a0603a}
@@ -80,9 +81,13 @@ const Albert=(()=>{
   // ---------------------------------------------------------------------------
   function ensureRoot(){if(root)return;const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
     try{const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&display=swap';document.head.appendChild(l)}catch(e){}
-    root=document.createElement('div');root.id='alRoot';document.body.appendChild(root)}
+    root=document.createElement('div');root.id='alRoot';document.body.appendChild(root);
+    const x=document.createElement('button');x.id='alX';x.className='simX';x.hidden=true;x.setAttribute('aria-label','Salir de la simulación');x.textContent='✕';root.appendChild(x);
+    x.onclick=()=>{try{sessionStorage.setItem('asp_al_dismiss',String(S.rid))}catch(e){}teardown(true);phase='none';x.hidden=true;opts.onBusy&&opts.onBusy(false);window.FX&&FX.musicLevel&&FX.musicLevel(null)}}
   const now=()=>srv.now();
-  function computePhase(s,t){if(!s||!s.active)return'none';if(s.done&&t>s.done+1500)return'none';if(t<s.cdEnd)return'countdown';
+  // X de la versión de prueba: salir de la simulación en este dispositivo (el evento sigue para los demás)
+  const dismissed=()=>{try{return sessionStorage.getItem('asp_al_dismiss')===String(S&&S.rid)}catch(e){return false}};
+  function computePhase(s,t){if(!s||!s.active||dismissed())return'none';if(s.done&&t>s.done+1500)return'none';if(t<s.cdEnd)return'countdown';
     if(!s.pull)return'puzzle';const L=s.pull+T.FALL*1000,lt=(t-L)/1000;if(t<L)return'puzzle';if(lt<T.ZOOM)return'cine';if(lt<SCHED.out)return'letter';return'hug'}
   // ---------------------------------------------------------------------------
   async function start(o){opts=o;me=o.me;ensureRoot();
@@ -99,6 +104,7 @@ const Albert=(()=>{
     const ph=computePhase(S,t);
     if(builtRid!==S.rid){const first=builtRid==null;teardown();builtRid=S.rid;if(!first&&!S.done)setFinal(false)}
     if(ph!==phase){onPhase(phase,ph);phase=ph}
+    {const x=$('alX');if(x)x.hidden=ph==='none'}
     if(ph==='countdown')drawCd(t);
     if(['puzzle','cine','letter','hug'].includes(ph))runStage(t,ph);
     if(S.pull&&!S.done&&t>=S.pull+(T.FALL+SCHED.done)*1000&&performance.now()-lastAuto>3000){lastAuto=performance.now();srv.act({type:'complete'})}

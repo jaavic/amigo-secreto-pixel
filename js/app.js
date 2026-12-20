@@ -101,13 +101,14 @@ function toast(s,kind='',ms=3000){const t=$('toast');t.textContent=s;t.className
 function modal(title,html,btns=[['OK','']],onShow){return new Promise(res=>{$('mTitle').textContent=title;$('mBody').innerHTML=html;const b=$('mBtns');b.innerHTML='';
   btns.forEach(([t,c],i)=>{const x=document.createElement('button');x.className='btn '+(c||'');x.textContent=t;x.onclick=()=>{$('modal').hidden=true;res(i)};b.appendChild(x)});
   $('modal').hidden=false;FX.S.whoosh();onShow&&onShow($('mBody'))})}
-function show(view){['vLogin','vSetPass','vNoInvite','vHome'].forEach(v=>$(v).hidden=v!==view);scrollTo(0,0)}
+function show(view){['vLogin','vSetPass','vSetName','vNoInvite','vHome'].forEach(v=>$(v).hidden=v!==view);scrollTo(0,0)}
 document.addEventListener('click',e=>{if(e.target.closest('.btn,.seg button,.ops button,.who button,.it,.picks button,.chips button,.sw button'))FX.S.click()});
 document.querySelectorAll('.bicon').forEach(c=>c.getContext('2d').drawImage(CHAR.giftCanvas(),0,0));
 
 // ================= arranque y login =================
 async function boot(){
   Backend.onAuth(ev=>{if(ev==='SIGNED_IN'&&!me)start()});
+  if(Backend.mode==='demo'&&window.ASP_CONFIG&&ASP_CONFIG.GUEST_HASH)$('guestBox').hidden=false;
   if(Backend.mode==='demo'){$('loginMail').hidden=true;$('loginDemo').hidden=false;const w=$('demoWho');w.innerHTML='';
     PLAYERS_DEFAULT.forEach(p=>{const b=document.createElement('button');b.appendChild(avatar(p.id));const s=document.createElement('span');s.textContent=p.name+(p.is_admin?' (admin)':'');b.appendChild(s);b.onclick=async()=>{await Backend.demoLogin(p.id);start()};w.appendChild(b)})}
   await start();
@@ -119,6 +120,7 @@ async function startNow(){
   try{const r=await Backend.init();
     if(!r.user){show('vLogin');if(!loginScene)loginScene=Scene.create($('loginScene'),{place:Date.now()>=XMAS_AT?'in':'out',getActors:()=>PLAYERS_DEFAULT.map(p=>({id:p.id,name:p.name,look:CHAR.norm(null,p.id)})),meId:null});return}
     if(!r.me){show('vNoInvite');return}
+    if(r.needName){show('vSetName');setTimeout(()=>$('nameIn').focus(),100);return}
     if(r.needPass){$('spUser').value=r.email||'';show('vSetPass');setTimeout(()=>$('spPass').focus(),100);return}
     me=r.me;if(loginScene){loginScene.destroy();loginScene=null}
     show('vHome');await Backend.forfeitStale();await Backend.claimGifts();await refresh(true);freshStart();route();
@@ -203,15 +205,17 @@ setInterval(renderCount,1000);
 // ---------- inicio ----------
 function renderInicio(){
   const p=myP(),G=GAMES[p.game],st=standings()[me],today=clToday();
+  const heroCard=$('heroCv').closest('.card');if(heroCard)heroCard.hidden=!G;if(!G){$('guestProfile')&&($('guestProfile').hidden=false)}
   $('hello').textContent='¡Hola, '+p.name+'!';renderCount();
-  thumb(p.game,$('heroCv'));$('heroName').textContent=G.name;$('heroTxt').textContent=G.txt;
+  if(G){thumb(p.game,$('heroCv'));$('heroName').textContent=G.name;$('heroTxt').textContent=G.txt}
   FX.count($('stBest'),st.bestScore);FX.count($('stToday'),st.today);FX.count($('stPlays'),st.plays);$('stMedal').textContent=medal(st.best);
-  $('playBtn').disabled=ended();$('playBtn').textContent=ended()?'Concurso cerrado':'▶ Jugar '+G.name;
+  $('playBtn').disabled=ended()||!G;$('playBtn').textContent=ended()?'Concurso cerrado':G?'▶ Jugar '+G.name:'';
   const inc=D.challenges.filter(c=>c.owner===me&&c.status==='waiting_owner').length,rv=toReveal().length,gifts=D.items.filter(i=>!i.opened).length;
   const n=$('notice');n.hidden=!(inc||rv||gifts||(drawn()&&!ls.get('asp_seen_draw_'+me)));
   n.textContent=gifts?'🎁 Tienes '+gifts+' regalo'+(gifts>1?'s':'')+' por abrir. Toca aquí.':rv?'✨ ¡Hay un resultado de desafío por revelar!':inc?'⚔ ¡Te desafiaron! Defiende tu juego.':'🎲 ¡Ya se hizo el sorteo! Descubre a quién le regalas.';
   n.onclick=()=>{if(gifts)showGifts();else location.hash=rv||inc?'desafios':'amigo'};
-  const rs=retosFor(today,me,p.game),done=new Set(D.retos.filter(r=>r.player_id===me&&r.day===today).map(r=>r.reto_id));
+  const rs=G?retosFor(today,me,p.game):[],done=new Set(D.retos.filter(r=>r.player_id===me&&r.day===today).map(r=>r.reto_id));
+  {const rc=$('retos').closest('.card');if(rc)rc.hidden=!rs.length}
   $('retos').innerHTML=rs.map(([id,t])=>`<div class="reto${done.has(id)?' done':''}"><span class="ck">${done.has(id)?'✓':''}</span><span>${esc(t)}<small>${esc(G.name)}</small></span><b class="pts">+${RETO_PTS}</b></div>`).join('');
   const days=[];for(let i=6;i>=0;i--)days.push(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago'}).format(new Date(Date.now()-i*86400000)));
   $('chart').innerHTML=days.map(d=>`<div><b>${st.days[d]||0}</b><i class="${d===today?'today':''}" data-h="${Math.round((st.days[d]||0)/2)}"></i><small>${['do','lu','ma','mi','ju','vi','sá'][new Date(d+'T12:00:00').getDay()]}</small></div>`).join('');
@@ -277,6 +281,9 @@ function renderEggAdmin(box){
 // ---------- mi amigo ----------
 function renderAmigo(){
   const box=$('drawBox'),a=myAssign();
+  // invitados: no entran al sorteo
+  const isGuest=!GAMES[myP().game];['guessBox','buzon','finalBox'].forEach(id=>{const el=$(id);if(el)el.hidden=isGuest});
+  if(isGuest){box.innerHTML=`<div class="card envelope"><canvas id="envCv" width="20" height="20"></canvas><h2>¡Hola, ${esc(myP().name)}! 🎄</h2><p class="muted">Como invitado/a no participas del sorteo del amigo secreto, pero sí puedes jugar los juegos para todos, desafiar a los demás en sus juegos y aparecer en el ranking.</p></div>`;$('envCv').getContext('2d').drawImage(CHAR.giftCanvas(),0,0);return}
   if(!drawn()){
     box.innerHTML=`<div class="card envelope"><canvas id="envCv" width="20" height="20"></canvas><h2>El sorteo todavía no se hace</h2><p class="muted">${isAdmin()?'Tú eres la administradora: cuando estén todos listos, lanza el sorteo. Se puede hacer <b>una sola vez</b> y nadie (ni tú) verá a quién le tocó a los demás.':'Javiera lo va a lanzar pronto. Cuando pase, aquí vas a descubrir a quién le regalas.'}</p>${isAdmin()?'<button class="btn wine" id="drawBtn">🎲 Lanzar el sorteo</button>':''}</div>`;
     $('envCv').getContext('2d').drawImage(CHAR.giftCanvas(),0,0);
@@ -292,7 +299,7 @@ function renderAmigo(){
       fillAv(box);$('toGifts').onclick=()=>{location.hash='perfil';setTimeout(()=>$('giftsBox').scrollIntoView({behavior:'smooth'}),300)}}
   }else box.innerHTML='<div class="card"><p>El sorteo ya se hizo. Recarga la página para ver a quién le regalas.</p></div>';
   // adivinanza
-  const gs=D.guesses.find(g=>g.player_id===me)?.guess,others=D.players.filter(p=>p.id!==me);
+  const gs=D.guesses.find(g=>g.player_id===me)?.guess,others=D.players.filter(p=>p.id!==me&&GAMES[p.game]);
   $('guessBox').innerHTML=`<h3>¿Quién crees que es tu amigo secreto?</h3><p class="muted sm">Sin pistas: solo tu intuición. Puedes cambiarla hasta el cierre. Si le achuntas, ganas <b>+${GUESS_PTS} pts</b> en la final.</p><div class="picks" style="margin-top:10px">${others.map(p=>`<button data-g="${esc(p.id)}" class="${gs===p.id?'on':''}" ${ended()?'disabled':''}><span class="cv" data-p="${esc(p.id)}"></span>${esc(p.name)}</button>`).join('')}</div>`;
   fillAv($('guessBox'));$('guessBox').querySelectorAll('[data-g]').forEach(b=>b.onclick=async()=>{try{await Backend.saveGuess(b.dataset.g);FX.S.sparkle();toast('Anotado: crees que es '+P(b.dataset.g).name,'good');refresh()}catch(e){toast(e.message,'bad')}});
   // mis deseos
@@ -399,7 +406,7 @@ function renderDesafios(){
   const rv=toReveal(),inc=D.challenges.filter(c=>c.owner===me&&c.status==='waiting_owner');
   $('dsReveal').innerHTML=rv.map(c=>{const o=c.challenger===me?c.owner:c.challenger;return `<div class="alert rv"><h3>¡Resultado listo!</h3><div class="row"><span class="cv" data-p="${esc(o)}"></span><span>Desafío con <b>${esc(P(o).name)}</b> en ${esc(GAMES[c.game]?.name||'')}</span></div><button class="btn gold" data-rv="${c.id}">✨ Revelar ganador</button></div>`}).join('');
   $('dsIncoming').innerHTML=inc.map(c=>`<div class="alert in"><h3>¡${esc(P(c.challenger).name)} te desafió!</h3><div class="row"><span class="cv" data-p="${esc(c.challenger)}"></span><span>Ya jugó tu juego y su puntaje está escondido. Defiende tu cancha: un solo intento.</span></div><button class="btn wine" data-def="${c.id}">🛡 Defender</button></div>`).join('');
-  $('rivals').innerHTML=D.players.filter(p=>p.id!==me).map(p=>{
+  $('rivals').innerHTML=D.players.filter(p=>p.id!==me&&GAMES[p.game]).map(p=>{
     const openN=D.challenges.filter(c=>c.challenger===me&&c.owner===p.id&&c.status!=='done').length;
     const vs=D.challenges.filter(c=>c.status==='done'&&((c.challenger===me&&c.owner===p.id)||(c.owner===me&&c.challenger===p.id)));
     const w=vs.filter(c=>c.winner===me).length,l=vs.filter(c=>c.winner===p.id).length;
@@ -496,6 +503,13 @@ function checkXmas(){
   if(isXmas()&&!ls.get('asp_xmas_'+me)){if(!ctx)playCine();return}
   const want=placeFor();if(scene.place!==want)scene.setPlace(want);
 }
+// ---- entrada de invitado (versión de prueba) ----
+$('guestForm').onsubmit=async e=>{e.preventDefault();$('guestErr').textContent='';$('guestBtn').disabled=true;
+  try{const r=await Backend.guestLogin($('guestPass').value);$('guestPass').value='';if(r.needName){show('vSetName');setTimeout(()=>$('nameIn').focus(),100)}else start()}catch(err){$('guestErr').textContent=err.message}finally{$('guestBtn').disabled=false}};
+$('nameForm').onsubmit=async e=>{e.preventDefault();$('nameErr').textContent='';try{await Backend.setName($('nameIn').value);start()}catch(err){$('nameErr').textContent=err.message}};
+$('guestRename').onclick=async()=>{const i=await modal('Cambiar mi nombre','<input id="renIn" maxlength="18" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid #ddd" value="'+esc(myP().name)+'">',[['Guardar','btn'],['Cancelar','btn ghost']]);
+  if(i!==0)return;try{const n=await Backend.setName(document.getElementById('renIn').value);toast('Ahora te llamas '+n+' 🎄','good');await refresh()}catch(err){toast(err.message,'bad')}};
+let cineSkip=null;
 function playCine(){
   if(cineOn)return;cineOn=true;placeDoor();
   const box=$('cine'),cv=$('cineCv');box.hidden=false;box.className='in';document.body.style.overflow='hidden';
@@ -503,13 +517,16 @@ function playCine(){
   FX.playSong&&FX.playSong('silent');scene&&scene.pause(true);
   const capEl=$('cineCap'),subEl=$('cineSub');
   let cs=null;
-  const done=()=>{ls.set('asp_xmas_'+me,'1');box.className='out';FX.confetti&&FX.confetti(120,.5,.3);
+  if(window.ASP_CONFIG&&ASP_CONFIG.PREVIEW){$('cineX').hidden=false}
+  const done=()=>{if(!cineOn||box.className==='out')return;$('cineX').hidden=true;ls.set('asp_xmas_'+me,'1');box.className='out';FX.confetti&&FX.confetti(120,.5,.3);
     setTimeout(()=>{cs&&cs.destroy();box.hidden=true;box.className='';document.body.style.overflow='';cineOn=false;placeDoor();
       if(scene){scene.setPlace(placeFor());scene.pause(tab!=='inicio')}toast('🎄 ¡Feliz Nochebuena! Ahora estamos todos adentro de la casa','good',5000)},1200)};
+  cineSkip=done;
   cs=Scene.create(cv,{getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),meId:me,
     cine:{meName:myP().name,onCap:(a,b)=>{if(a!==capEl.textContent){capEl.textContent=a;capEl.classList.remove('pop');void capEl.offsetWidth;capEl.classList.add('pop')}subEl.textContent=b},onDone:done}});
 }
-['pointerdown','click','keydown','touchmove','wheel'].forEach(ev=>$('cine').addEventListener(ev,e=>{e.preventDefault();e.stopPropagation()},{passive:false}));
+['pointerdown','click','keydown','touchmove','wheel'].forEach(ev=>$('cine').addEventListener(ev,e=>{if(e.target&&e.target.id==='cineX')return;e.preventDefault();e.stopPropagation()},{passive:false}));
+$('cineX').onclick=e=>{e.stopPropagation();cineSkip&&cineSkip()};
 $('simXmas').onclick=()=>{ls.set('asp_simxmas','1');ls.del('asp_xmas_'+me);go('inicio');setTimeout(checkXmas,300)};
 $('simOut').onclick=()=>{ls.del('asp_simxmas');ls.del('asp_xmas_'+me);if(scene)scene.setPlace(placeFor());toast('De vuelta afuera ❄️')};
 
