@@ -370,8 +370,8 @@ const Scene=(()=>{
           s.mv=Math.max(0,(s.mv||0)-dt);
           if(s.ctl==='net'&&s.nx!=null){const dx=s.nx-s.x,dy=s.ny-s.y,d=Math.hypot(dx,dy);if(d>.4){const k=Math.min(1,dt*9);s.x+=dx*k;s.y+=dy*k;s.bob+=dt*14;s.mv=.12;if(Math.abs(dx)>.3)s.face=dx>0?1:-1}}
           if(s.ctl==='me'){
-            if(joy.x||joy.y){s.x=Math.max(8,Math.min(192,s.x+joy.x*46*dt));s.y=Math.max(GY0+1,Math.min(GY1-1,s.y+joy.y*32*dt));if(joy.x)s.face=joy.x>0?1:-1;s.bob+=dt*14;s.mv=.12;if(s.st==='walk')s.st='idle'}
-            else if(s.st==='walk'){const dx=s.tx-s.x,dy=s.ty-s.y,d=Math.hypot(dx,dy);if(d<1.5)s.st='idle';else{const sp=34*dt;s.x+=dx/d*Math.min(d,sp);s.y+=dy/d*Math.min(d,sp*.7);s.face=dx>0?1:-1;s.bob+=dt*14;s.mv=.12}}
+            if(joy.x||joy.y){s.arrive=null;s.run=0;s.x=Math.max(8,Math.min(192,s.x+joy.x*46*dt));s.y=Math.max(GY0+1,Math.min(GY1-1,s.y+joy.y*32*dt));if(joy.x)s.face=joy.x>0?1:-1;s.bob+=dt*14;s.mv=.12;if(s.st==='walk')s.st='idle'}
+            else if(s.st==='walk'){const dx=s.tx-s.x,dy=s.ty-s.y,d=Math.hypot(dx,dy);if(d<1.5){s.st='idle';s.run=0;const f=s.arrive;s.arrive=null;f&&f()}else{const sp=(s.run?64:34)*dt;s.x+=dx/d*Math.min(d,sp);s.y+=dy/d*Math.min(d,sp*.7);s.face=dx>0?1:-1;s.bob+=dt*14;s.mv=.12}}
             const now=performance.now();if(onMe&&now-lastSent>110&&(s.mv>0||now-lastSent>2000)){lastSent=now;onMe(Math.round(s.x*10)/10,Math.round(s.y*10)/10,s.face)}}
           if(s.st!=='walk'&&s.st!=='idle'){s.t-=dt;if(s.st==='dance'&&Math.random()<dt*3)s.face*=-1;if(s.t<=0)s.st='idle'}
           continue}
@@ -558,6 +558,8 @@ const Scene=(()=>{
     if(place==='in')setPlace('in');
     if(cine)buildCine();
     return{
+      walkMe:(x,y,cb)=>{const m=actors.get(meId);if(!m||m.gone){cb&&cb();return}m.ctl='me';introT=0;m.st='walk';m.tx=x;m.ty=y;m.run=1;m.chat=null;m.target=null;m.arrive=cb||null},
+      placeMe:(x,y,tx,ty)=>{const m=actors.get(meId);if(!m)return;m.ctl='me';m.gone=0;m.x=x;m.y=y;m.arrive=null;m.run=0;if(tx!=null){m.st='walk';m.tx=tx;m.ty=ty}else m.st='idle'},
       joy:(x,y)=>{joy.x=x;joy.y=y;if(x||y){const m=actors.get(meId);if(m){m.ctl='me';introT=0}}},
       act:(a,to)=>{const m=actors.get(meId);if(m){m.ctl='me';introT=0}return doAct(m,a,to)},
       netPos:(id,x,y,f,here)=>{const s=actors.get(id);if(!s||id===meId)return;s.online=true;if(!here){s.gone=1;return}if(s.gone||s.ctl!=='net'){s.x=x;s.y=y}s.gone=0;s.ctl='net';s.nx=x;s.ny=y;if(f)s.face=f},

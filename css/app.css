@@ -404,3 +404,12 @@ body.fsOn{overflow:hidden}
 @keyframes gateShake{25%{transform:rotate(-7deg) scale(1.04)}75%{transform:rotate(7deg) scale(1.04)}}
 @keyframes gateOpen{to{transform:scale(1.7);opacity:0}}
 #amigoBody[hidden]{display:none}
+
+/* botón sobre la casa azul / para salir de la casa */
+.doorbtn{position:absolute;z-index:4;transform:translate(-50%,-100%);background:#fff;color:#2c4a7a;border:2px solid #2c4a7a;border-radius:999px;padding:5px 11px;font:800 12.5px/1 inherit;font-family:inherit;white-space:nowrap;box-shadow:0 3px 0 rgba(44,74,122,.35);cursor:pointer;animation:doorBob 1.6s ease-in-out infinite}
+.doorbtn::after{content:'';position:absolute;left:calc(50% + var(--ax,0px));bottom:-7px;margin-left:-6px;border:6px solid transparent;border-top-color:#2c4a7a;border-bottom:0}
+.doorbtn[hidden]{display:none}
+.doorbtn:active{transform:translate(-50%,-100%) scale(.94)}
+.doorbtn.out{color:#8a2c2c;border-color:#8a2c2c;box-shadow:0 3px 0 rgba(138,44,44,.3)}
+.doorbtn.out::after{border-top-color:#8a2c2c}
+@keyframes doorBob{50%{margin-top:-4px}}

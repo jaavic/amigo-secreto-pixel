@@ -491,14 +491,14 @@ function checkXmas(){
   const want=placeFor();if(scene.place!==want)scene.setPlace(want);
 }
 function playCine(){
-  if(cineOn)return;cineOn=true;
+  if(cineOn)return;cineOn=true;placeDoor();
   const box=$('cine'),cv=$('cineCv');box.hidden=false;box.className='in';document.body.style.overflow='hidden';
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   FX.playSong&&FX.playSong('silent');scene&&scene.pause(true);
   const capEl=$('cineCap'),subEl=$('cineSub');
   let cs=null;
   const done=()=>{ls.set('asp_xmas_'+me,'1');box.className='out';FX.confetti&&FX.confetti(120,.5,.3);
-    setTimeout(()=>{cs&&cs.destroy();box.hidden=true;box.className='';document.body.style.overflow='';cineOn=false;
+    setTimeout(()=>{cs&&cs.destroy();box.hidden=true;box.className='';document.body.style.overflow='';cineOn=false;placeDoor();
       if(scene){scene.setPlace(placeFor());scene.pause(tab!=='inicio')}toast('🎄 ¡Feliz Nochebuena! Ahora estamos todos adentro de la casa','good',5000)},1200)};
   cs=Scene.create(cv,{getActors:()=>D.players.map(p=>({id:p.id,name:p.name,look:lookOf(p.id),motto:p.motto})),meId:me,
     cine:{meName:myP().name,onCap:(a,b)=>{if(a!==capEl.textContent){capEl.textContent=a;capEl.classList.remove('pop');void capEl.offsetWidth;capEl.classList.add('pop')}subEl.textContent=b},onDone:done}});
@@ -565,7 +565,7 @@ function setFull(on){const card=$('scene').closest('.scenecard');
   // se mueve la escena directo al <body> para que ocupe toda la pantalla aunque la pestaña tenga animaciones
   if(on&&!fsHome){fsHome=document.createElement('div');fsHome.id='fsHome';card.parentNode.insertBefore(fsHome,card);document.body.appendChild(card)}
   if(!on&&fsHome){fsHome.parentNode.insertBefore(card,fsHome);fsHome.remove();fsHome=null}
-  card.classList.toggle('fs',on);document.body.classList.toggle('fsOn',on);$('bFull').textContent=on?'✕':'⛶';
+  card.classList.toggle('fs',on);document.body.classList.toggle('fsOn',on);setTimeout(placeDoor,60);setTimeout(placeDoor,400);$('bFull').textContent=on?'✕':'⛶';
   try{if(on&&card.requestFullscreen&&!document.fullscreenElement)card.requestFullscreen().catch(()=>{});if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
 $('bFull').onclick=()=>setFull(!$('scene').closest('.scenecard').classList.contains('fs'));
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('scene').closest('.scenecard').classList.contains('fs'))setFull(false)});
@@ -577,12 +577,22 @@ $('bChat').onclick=()=>{$('chatBar').hidden=!$('chatBar').hidden;if(!$('chatBar'
 $('chatBar').onsubmit=e=>{e.preventDefault();const t=$('chatIn').value.trim().slice(0,40);if(!t||!scene)return;scene.say(me,t,3.4);Live.send({t:'say',w:world,text:t});$('chatIn').value='';$('chatBar').hidden=true};
 $('bPad').onclick=()=>{$('ctrl').classList.toggle('off');ls.set('asp_pad',$('ctrl').classList.contains('off')?'0':'1')};
 // cambiar de mundo: plaza <-> casa y patio
-function setWorld(w,left){if(w===world||!scene||cineOn)return;const cv=$('scene'),fwd=left!=null?left:w==='home';
+function setWorld(w,left,after){if(w===world||!scene||cineOn)return;const cv=$('scene'),fwd=left!=null?left:w==='home';
   scene.cancelPlacing();placingId=null;$('emotes').hidden=true;cv.classList.add(fwd?'slideOut':'slideOutR');FX.S.tab&&FX.S.tab();
-  setTimeout(()=>{world=w;scene.setPlace(placeFor());for(const id in peers)if(peers[id].w!==world)scene.netPos(id,0,0,0,false);
+  setTimeout(()=>{world=w;scene.setPlace(placeFor());after&&after();for(const id in peers)if(peers[id].w!==world)scene.netPos(id,0,0,0,false);
     cv.classList.remove('slideOut','slideOutR');cv.classList.add(fwd?'slideIn':'slideInL');setTimeout(()=>cv.classList.remove('slideIn','slideInL'),420);
     renderWorld();if(world==='home')loadHome();lastMe={};Live.send({t:'hb',w:world,snow:mySnow});renderLiveBar()},320)}
-function renderWorld(){document.querySelector('.scenecard .sign').hidden=world==='home';$('swipeHint').innerHTML=`<span class="hand">👆</span> Desliza con el dedo sobre la escena para ir a ${world==='home'?'<b>la Plaza</b>':'<b>la Casa y patio</b>'} <span class="dots"><i class="${world==='plaza'?'on':''}"></i><i class="${world==='home'?'on':''}"></i></span>`;$('homeInv').hidden=world!=='home';$('hello').hidden=world==='home';resetInvHelp();renderInv()}
+// botón para entrar a la casa azul y para salir de la casa
+const DOOR={plaza:{lbl:'🏠 Entrar a la casa',x:175,y:76,walk:[175,125],to:'home',arrive:[8,140,64,132]},home:{lbl:'🚪 Salir a la plaza',x:66,y:22,walk:[6,146],to:'plaza',arrive:[175,125,170,138]}};
+let doorBusy=false;
+function placeDoor(){const b=$('doorBtn');if(!b||!scene)return;const d=DOOR[world],on=!!d&&!cineOn&&placeFor()!=='in';b.hidden=!on;if(!on)return;
+  b.textContent=d.lbl;b.classList.toggle('out',world==='home');const cv=$('scene'),x=cv.offsetLeft+d.x/200*cv.offsetWidth,bw=b.offsetWidth,cw=cv.closest('.scenecard').clientWidth,l=Math.max(bw/2+6,Math.min(cw-bw/2-6,x));
+  b.style.left=l+'px';b.style.top=(cv.offsetTop+d.y/164*cv.offsetHeight)+'px';b.style.setProperty('--ax',(x-l)+'px')}
+addEventListener('resize',()=>requestAnimationFrame(placeDoor));
+$('doorBtn').onclick=e=>{e.stopPropagation();if(doorBusy||!scene||cineOn)return;const d=DOOR[world];if(!d)return;doorBusy=true;try{FX.S.click&&FX.S.click()}catch(_){}
+  let done=false;const go_=()=>{if(done)return;done=true;const a=d.arrive;setWorld(d.to,null,()=>{scene.placeMe(a[0],a[1],a[2],a[3])});setTimeout(()=>{doorBusy=false},700)};
+  scene.walkMe(d.walk[0],d.walk[1],go_);setTimeout(go_,4500)};
+function renderWorld(){document.querySelector('.scenecard .sign').hidden=world==='home';$('swipeHint').innerHTML=`<span class="hand">👆</span> Desliza con el dedo sobre la escena para ir a ${world==='home'?'<b>la Plaza</b>':'<b>la Casa y patio</b>'} <span class="dots"><i class="${world==='plaza'?'on':''}"></i><i class="${world==='home'?'on':''}"></i></span>`;$('homeInv').hidden=world!=='home';requestAnimationFrame(placeDoor);$('hello').hidden=world==='home';resetInvHelp();renderInv()}
 (()=>{const cv=$('scene');let s=null;
   cv.addEventListener('pointerdown',e=>{if(cineOn||(scene&&scene.placing))return;s={x:e.clientX,y:e.clientY,t:Date.now(),drag:false}});
   cv.addEventListener('pointermove',e=>{if(!s)return;const dx=e.clientX-s.x,dy=e.clientY-s.y;if(!s.drag&&Math.abs(dx)>14&&Math.abs(dx)>Math.abs(dy)*1.3)s.drag=true;
@@ -692,7 +702,7 @@ function go(t,silent){
   TABS.forEach(x=>{const s=$('t-'+x);s.hidden=x!==t;if(x===t){s.classList.toggle('fromL',next<prev);s.style.animation='none';void s.offsetWidth;s.style.animation=''}});
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));
   if(!silent)FX.S.tab();scrollTo({top:0,behavior:'smooth'});
-  if(t==='amigo')gateAmigo();
+  if(t==='amigo')gateAmigo();if(t==='inicio')requestAnimationFrame(placeDoor);
   if(D){if(t==='ranking')renderRanking();if(t==='perfil'){draft=null;renderPerfil()}}
   scene&&scene.pause(t!=='inicio');
   if(scene&&t==='inicio'&&prev!==next)scene.resetEgg();
