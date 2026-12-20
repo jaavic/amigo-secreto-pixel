@@ -115,7 +115,8 @@ let floorY=300,cx=92,cy=240,R=46;
 function layout(){floorY=V.H-62;R=Math.min(64,Math.max(48,Math.floor((floorY-120)/2.2)));cx=90;cy=floorY-16-R;bgC=null}
 
 // ================= niveles =================
-function makeLevel(n){return{n,goal:Math.round(58+20*(n-1)),time:Math.round(50+3*(n-1)),eMul:1+.11*(n-1),wMul:1+.09*(n-1),safeBase:Math.max(.6,.86-.022*(n-1)),ev:n>=2}}
+// nivel 1 de calentamiento (más fácil); desde el nivel 2 sube como antes
+function makeLevel(n){if(n===1)return{n,goal:44,time:56,eMul:.8,wMul:.8,safeBase:.92,ev:false};return{n,goal:Math.round(58+20*(n-1)),time:Math.round(50+3*(n-1)),eMul:1+.11*(n-1),wMul:1+.09*(n-1),safeBase:Math.max(.6,.86-.022*(n-1)),ev:n>=2}}
 const minRun=.3;
 function maxSafe(){return cl(lv.safeBase*(.55+.45*energy)-(water<=0?.1:0)+(turbo>0?.14:0),minRun+.08,1.05)}
 
