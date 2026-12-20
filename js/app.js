@@ -633,6 +633,9 @@ async function dailyBonus(){const a=await award('visita',null,true),b=await awar
 function streak(){const days=new Set((D.bonus||[]).filter(b=>b.player_id===me&&b.kind==='visita').map(b=>b.day));let s=0;const t=new Date(clToday()+'T12:00:00Z');while(days.has(t.toISOString().slice(0,10))){s++;t.setUTCDate(t.getUTCDate()-1)}return s}
 const advOpened=()=>(D.bonus||[]).filter(b=>b.player_id===me&&b.kind==='adviento').map(b=>b.ref);
 const ADV_MSG={'2026-12-19':'¡Primera puertita! 🎉 Que empiece la cuenta regresiva más linda del año.','2026-12-20':'Dato navideño: en Chile el Viejito Pascuero llega a medianoche… ¡a portarse bien! 🎅','2026-12-21':'Hoy es el día más largo del año acá en el sur. ¡Más luz para jugar! ☀️','2026-12-22':'Ya falta poquito 👀 ¿Ya sabes qué le vas a regalar a tu amigo secreto?','2026-12-23':'Mañana es Nochebuena. ¡Que no falte el pan de pascua y la cola de mono! 🥂','2026-12-24':'¡Llegó Nochebuena! 🎄 Hoy a las 18:00 pasa algo mágico en la plaza…'};
+function levelOf(b){const m=String(b.ref||'').match(/lvl:(\d+)/);return m?+m[1]:0}
+function maxLevel(pid){return Math.max(0,...(D.bonus||[]).filter(b=>b.kind==='dulces'&&b.player_id===pid).map(levelOf))}
+function levelTop(){return D.players.map(p=>[p.id,maxLevel(p.id)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1])}
 function extraBest(k){const best={};(D.bonus||[]).filter(b=>b.kind===k).forEach(b=>{const s=+(String(b.ref||'').split(':')[1]||0);if(!best[b.player_id]||s>best[b.player_id])best[b.player_id]=s});return Object.entries(best).sort((a,b)=>b[1]-a[1])}
 function drawExtraThumb(k,cv){const gx=cv.getContext('2d'),W=cv.width,H=cv.height;const F=(x,y,w,h,c)=>{gx.fillStyle=c;gx.fillRect(x,y,w,h)};
   if(k==='santa'){const gr=gx.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#0b1236');gr.addColorStop(1,'#34488a');gx.fillStyle=gr;gx.fillRect(0,0,W,H);gx.fillStyle='#fff6d0';gx.beginPath();gx.arc(W-14,12,6,0,7);gx.fill();
@@ -647,7 +650,7 @@ function drawExtraThumb(k,cv){const gx=cv.getContext('2d'),W=cv.width,H=cv.heigh
 function renderSanta(){if(!$('santaCard')||!D)return;
   $('santaCard').innerHTML=`<small class="kicker">JUEGOS PARA TODOS · NUEVOS</small>`+Object.entries(EXTRA_GAMES).map(([k,G])=>{const top=extraBest(k).slice(0,3),todayN=(D.bonus||[]).filter(b=>b.kind===k&&b.pts>0&&b.player_id===me&&b.day===clToday()).length;
     return `<div class="xg"><div class="row" style="gap:12px;align-items:center"><canvas data-x="${k}" width="72" height="52"></canvas><div><h3 style="margin:0">${G.emoji} ${esc(G.name)}</h3><p class="muted sm" style="margin:2px 0 0">${esc(G.txt)}</p></div></div>
-    <p class="muted sm">${top.length?'Récords: '+top.map(([id,s],i)=>['🥇','🥈','🥉'][i]+' '+esc(P(id).name)+' '+s).join(' · '):'Nadie ha jugado todavía: ¡sé el primero!'} · Hasta +20 ⭐ por partida (3 al día, llevas ${todayN}).</p>
+    ${k==='dulces'?`<p class="muted sm">🏔️ Nivel más alto: ${levelTop().length?levelTop().slice(0,4).map(([id,l],i)=>['🥇','🥈','🥉','4º'][i]+' '+esc(P(id).name)+' nivel '+l).join(' · '):'nadie todavía'}${maxLevel(me)?` · <b>tú puedes retomar en el nivel ${maxLevel(me)}</b>`:''}</p>`:''}<p class="muted sm">${top.length?'Récords: '+top.map(([id,s],i)=>['🥇','🥈','🥉'][i]+' '+esc(P(id).name)+' '+s).join(' · '):'Nadie ha jugado todavía: ¡sé el primero!'} · Hasta +20 ⭐ por partida (3 al día, llevas ${todayN}).</p>
     <button class="btn" data-play="${k}">▶ Jugar ${esc(G.name)}</button></div>`}).join('');
   $('santaCard').querySelectorAll('canvas[data-x]').forEach(cv=>drawExtraThumb(cv.dataset.x,cv));
   $('santaCard').querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>openGame(b.dataset.play,{kind:b.dataset.play}));
@@ -694,7 +697,8 @@ function renderGameTop(){
     D.scores.forEach(s=>{const ch=D.challenges.find(c=>c.id===s.challenge_id);if(!ch||ch.status!=='done'||ch.owner!==own)return;if(!best[s.player_id]||s.score>best[s.player_id].s)best[s.player_id]={s:s.score,ch:s.player_id!==own}});
     return{gk,top:Object.entries(best).sort((a,b)=>b[1].s-a[1].s).slice(0,3)}});
   Object.keys(EXTRA_GAMES).forEach(k=>rows.push({gk:k,top:extraBest(k).slice(0,3).map(([id,s])=>[id,{s,ch:false}])}));
-  $('gameTop').innerHTML=`<h3>🏅 Récords por juego</h3><p class="muted sm">El mejor puntaje de cada uno en cada juego (incluye los desafíos ya revelados).</p><div class="gtop">${rows.map(({gk,top})=>`<div class="g"><canvas data-g="${gk}" width="56" height="40"></canvas><div><b>${esc((GAMES[gk]||EXTRA_GAMES[gk]).name)}</b><ol>${top.length?top.map(([pid,x],i)=>`<li><span>${['🥇','🥈','🥉'][i]} ${esc(P(pid).name)}${x.ch?' <small>(desafío)</small>':''}</span><b>${x.s}</b></li>`).join(''):'<li><small>Nadie ha jugado todavía</small></li>'}</ol></div></div>`).join('')}</div>`;
+  rows.push({gk:'dulces',name:'Dulce Navidad · nivel más alto',top:levelTop().slice(0,4).map(([id,l])=>[id,{s:'Nivel '+l,ch:false}])});
+  $('gameTop').innerHTML=`<h3>🏅 Récords por juego</h3><p class="muted sm">El mejor puntaje de cada uno en cada juego (incluye los desafíos ya revelados).</p><div class="gtop">${rows.map(({gk,top,name})=>`<div class="g"><canvas data-g="${gk}" width="56" height="40"></canvas><div><b>${esc(name||(GAMES[gk]||EXTRA_GAMES[gk]).name)}</b><ol>${top.length?top.map(([pid,x],i)=>`<li><span>${['🥇','🥈','🥉','4º'][i]} ${esc(P(pid).name)}${x.ch?' <small>(desafío)</small>':''}</span><b>${x.s}</b></li>`).join(''):'<li><small>Nadie ha jugado todavía</small></li>'}</ol></div></div>`).join('')}</div>`;
   $('gameTop').querySelectorAll('canvas[data-g]').forEach(cv=>{if(EXTRA_GAMES[cv.dataset.g]){cv.width=72;cv.height=52;drawExtraThumb(cv.dataset.g,cv)}else thumb(cv.dataset.g,cv)});
 }
 
@@ -717,12 +721,12 @@ $('muteBtn').onclick=()=>{const m=FX.toggleMute();$('muteBtn').classList.toggle(
 // ================= juegos en marco =================
 const frame=$('frame');
 $('playBtn').onclick=()=>{if(ended()){toast('El concurso ya cerró','bad');return}openGame(myP().game,{kind:'solo'})};
-const EXTRA_GAMES={santa:{file:'games/santa.html',name:'Santa Express',emoji:'🎅',ref:2500,txt:'Guía el trineo por el cielo y lanza a cada chimenea el regalo que pide su letrero. ¡Cada nivel es más difícil!'},calor:{file:'games/calor.html',name:'Calurosa Navidad',emoji:'☀️',ref:4000,txt:'El Viejito Pascuero en traje de baño esquiva el agua. ¡Déjalo empapado antes de que el solazo lo seque!'},dulces:{file:'games/dulces.html',name:'Dulce Navidad',emoji:'🍬',ref:70000,txt:'Junta 3 o más dulces navideños iguales, arma especiales y cumple la meta de cada nivel antes de quedarte sin movimientos.'}};
+const EXTRA_GAMES={santa:{file:'games/santa.html',name:'Santa Express',emoji:'🎅',ref:2500,txt:'Guía el trineo por el cielo y lanza a cada chimenea el regalo que pide su letrero. ¡Cada nivel es más difícil!'},calor:{file:'games/calor.html',name:'Calurosa Navidad',emoji:'☀️',ref:4000,txt:'El Viejito Pascuero en traje de baño esquiva el agua. ¡Déjalo empapado antes de que el solazo lo seque!'},dulces:{file:'games/dulces.html',name:'Dulce Navidad',emoji:'🍬',ref:180000,txt:'Junta 3 o más dulces navideños iguales, arma especiales y cumple la meta de cada nivel antes de quedarte sin movimientos.'}};
 async function openGame(game,c){
   ctx={...c,game,sent:false};FX.pauseMusic(true);scene&&scene.pause(true);FX.S.whoosh();
   const cu=$('curtain');cu.classList.remove('go');void cu.offsetWidth;cu.classList.add('go');
   await FX.sleep(380);
-  const owner=ownerOf(game)||me,q=new URLSearchParams({mode:c.kind==='challenge'?'challenge':'solo',vs:c.vs||'',look:JSON.stringify(lookOf(owner))});
+  const owner=ownerOf(game)||me,q=new URLSearchParams({mode:c.kind==='challenge'?'challenge':'solo',vs:c.vs||'',look:JSON.stringify(lookOf(owner))});if(game==='dulces')q.set('lvl',String(maxLevel(me)||1));
   if(window.GAMEFILES&&GAMEFILES[game]){if(openGame.url)URL.revokeObjectURL(openGame.url);const html=GAMEFILES[game].replace('<head>','<head><script>window.__Q='+JSON.stringify(q.toString()).replace(/</g,'\\u003c')+'<\/script>');openGame.url=URL.createObjectURL(new Blob([html],{type:'text/html'}));frame.src=openGame.url}
   else frame.src=(GAMES[game]||EXTRA_GAMES[game]).file+'?'+q;
   frame.classList.add('on');document.body.style.overflow='hidden';
@@ -739,7 +743,7 @@ addEventListener('message',async e=>{
   if(m.type==='result'&&m.data&&typeof m.data==='object'){
     const score=Math.max(0,+m.data.score||0);
     if(EXTRA_GAMES[ctx.kind]){const k=ctx.kind,G=EXTRA_GAMES[k],pts=Math.min(20,Math.round(score/G.ref*20));
-      const got=await award(k,'score:'+score,true,pts);if(!got&&!(D.bonus||[]).some(b=>b.player_id===me&&b.kind===k&&b.ref==='score:'+score))D.bonus.push({player_id:me,day:clToday(),kind:k,ref:'score:'+score,pts:0});renderSanta();
+      const ref='score:'+score+(k==='dulces'?':lvl:'+Math.max(1,+m.data.level||1):''),prevLv=k==='dulces'?maxLevel(me):0;const got=await award(k,ref,true,pts);if(!got&&!(D.bonus||[]).some(b=>b.player_id===me&&b.kind===k&&b.ref===ref))D.bonus.push({player_id:me,day:clToday(),kind:k,ref,pts:0});renderSanta();if(k==='dulces'&&maxLevel(me)>prevLv&&prevLv)setTimeout(()=>toast('🍬 ¡Nuevo nivel más alto en Dulce Navidad: '+maxLevel(me)+'!','good',4000),4700);
       toast(got?`${G.emoji} ¡${score} puntos en ${G.name}! +${got} ⭐ para el ranking`:pts?`${G.emoji} ${score} puntos · ya sumaste los 3 premios de hoy en ${G.name}`:`${G.emoji} ¡Sigue practicando!`,'good',4500)}
     else if(ctx.kind==='solo'){
       const today=clToday(),done=new Set(D.retos.filter(r=>r.player_id===me&&r.day===today).map(r=>r.reto_id));
