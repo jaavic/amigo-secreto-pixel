@@ -394,3 +394,13 @@ body.fsOn{overflow:hidden}
 
 .santa .xg+.xg{border-top:2px dashed var(--line);margin-top:12px;padding-top:12px}
 .santa canvas[data-x]{width:72px;height:52px;border-radius:10px;image-rendering:pixelated;flex:none}
+
+/* regalo gigante que tapa Mi Amigo */
+.gate{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:26px 18px 22px}
+.gate[hidden]{display:none}
+.gate canvas{width:min(62vw,230px);height:auto;image-rendering:pixelated;animation:float 2s ease-in-out infinite,wiggle 2.4s ease-in-out infinite}
+.gate .btn{min-width:170px;font-size:18px}
+.gate.opening canvas{animation:gateShake .5s ease-in-out 2,gateOpen .45s .95s ease-in forwards}
+@keyframes gateShake{25%{transform:rotate(-7deg) scale(1.04)}75%{transform:rotate(7deg) scale(1.04)}}
+@keyframes gateOpen{to{transform:scale(1.7);opacity:0}}
+#amigoBody[hidden]{display:none}

@@ -152,7 +152,8 @@ const PX=(()=>{
     if(mode!=='challenge')return;
     const b=document.createElement('div');b.id='chBanner';b.textContent='⚔ DESAFÍO'+(vs?' VS '+vs.toUpperCase():'')+' · UN SOLO INTENTO';
     $('wrap').appendChild(b);
-    const p=$('play');if(p)p.textContent='⚔ ¡ES EN SERIO!';
+    const F=['¡VOY!','¡DE CABEZA!','¡DÉMOSLE!','¡VOY A GANAR ESTA WEA!','¡SOY EL MEJOR!','¡AL TIRO!','¡VAMOS QUE SE PUEDE!','¡A LO QUE VINIMOS!','¡ESTA LA GANO YO!','¡PURO TALENTO, OH!'];
+    const p=$('play');if(p){const t=F[Math.floor(Math.random()*F.length)];p.textContent='⚔ '+t;if(t.length>14){p.style.fontSize='.78em';p.style.whiteSpace='normal'}}
   });
   const who=id=>(window.CHAR?CHAR.norm(look,id):null);
   return{$,rnd,clamp,canvas,spr,SFX,beep,noise,initAudio,toggleMute,best,report,home,end,big,mode,vs,look,who,music,xmas,get muted(){return muted}};

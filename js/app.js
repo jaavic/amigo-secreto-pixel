@@ -154,11 +154,14 @@ $('noInvOut').onclick=$('outBtn').onclick=async()=>{await Backend.logout();me=nu
 // ================= carga y render =================
 async function refresh(first){
   try{D=await Backend.load()}catch(e){toast('No pude cargar los datos: '+e.message,'bad');return}
-  renderAll(first);if(!first&&scene)notifyNew(false);
+  renderAll(first);if(first&&tab==='amigo')gateAmigo();if(!first&&scene)notifyNew(false);
 }
 // ---------- avisos al abrir la página ----------
 function notifyKey(){return 'asp_notified_'+me}
+let quiet=false;
+function markSeen(keys){let seen=[];try{seen=JSON.parse(ls.get(notifyKey())||'[]')}catch(e){}ls.set(notifyKey(),JSON.stringify(seen.concat(keys).slice(-300)))}
 async function notifyNew(onOpen){
+  if(!onOpen&&(quiet||ctx||frame.classList.contains('on')||!$('reveal').hidden||!$('modal').hidden||giftOpen))return;
   let seen=[];try{seen=JSON.parse(ls.get(notifyKey())||'[]')}catch(e){}
   const inc=D.challenges.filter(c=>c.owner===me&&c.status==='waiting_owner'),rv=toReveal();
   const fresh=inc.filter(c=>!seen.includes('c'+c.id)),freshRv=rv.filter(c=>!seen.includes('r'+c.id)),freshN=(D.notes||[]).filter(n=>!n.mine&&!seen.includes('n'+n.id));
@@ -174,6 +177,12 @@ async function notifyNew(onOpen){
   if(i===0)location.hash=onlyN?'amigo':'desafios';
   setTimeout(showGifts,500);
 }
+// regalo gigante: cada vez que entras a Mi Amigo hay que abrirlo de nuevo
+function gateAmigo(){const g=$('amigoGate'),b=$('amigoBody'),on=!!(D&&drawn()&&myAssign()&&ls.get('asp_seen_draw_'+me));
+  g.hidden=!on;b.hidden=on;g.classList.remove('opening');$('gateBtn').disabled=false;
+  if(on){const c=$('gateCv'),x=c.getContext('2d');x.clearRect(0,0,20,20);x.drawImage(CHAR.giftCanvas(),0,0)}}
+$('gateBtn').onclick=async()=>{const g=$('amigoGate');if(g.classList.contains('opening'))return;$('gateBtn').disabled=true;g.classList.add('opening');try{FX.S.drum&&FX.S.drum(1.2)}catch(e){}
+  await FX.sleep(1400);g.hidden=true;$('amigoBody').hidden=false;try{FX.S.fanfare()}catch(e){}FX.confetti(110,.5,.25);scrollTo({top:0})};
 function renderAll(){renderInicio();renderSanta();renderAdvent();renderBuzon();renderAmigo();renderDesafios();renderRanking();renderPerfil();renderBadges();scene&&scene.sync();renderNav()}
 function renderNav(){document.querySelectorAll('[data-icon]').forEach(c=>{if(c.dataset.icon==='me'){c.width=16;c.height=16;const g=c.getContext('2d');g.clearRect(0,0,16,16);g.drawImage(CHAR.sprite(lookOf(me)),0,-6)}else if(!c.dataset.done){icon(c.dataset.icon,c);c.dataset.done=1}})}
 function renderCount(){
@@ -238,7 +247,7 @@ function renderEgg(){
     if(eggMode==='si')body+=`<label class="sm" for="eggTxt"><b>¿Qué encontraste?</b> Explica qué hiciste y qué pasó.</label><textarea id="eggTxt" maxlength="500" placeholder="Cuéntalo con detalle…" style="margin-top:6px"></textarea><button class="btn" id="eggSend" style="margin-top:8px">Enviar para revisión</button>`;
     if(eggMode==='no')body+=`<p class="sm"><b>¡Sigue buscando!</b> Hay algo escondido en esta página. Mira las pistas.</p>`;
   }
-  el.innerHTML=`<small class="kicker">⭐ DESAFÍO PRINCIPAL</small><h3 style="margin:4px 0 2px">¿Encontraste el easter egg?</h3><p class="muted sm">Compiten Dani y Marion: quien lo encuentre primero gana +${EGG_PTS[0]} pts y el segundo +${EGG_PTS[1]}. Javi y Vicente pueden buscarlo por diversión.</p>${body}<div class="hints">${hints}</div>${found}`;
+  el.innerHTML=`<small class="kicker">⭐ DESAFÍO PRINCIPAL</small><h3 style="margin:4px 0 2px">¿Encontraste el easter egg?</h3><p class="muted sm">Hay un secreto escondido en la página. Quien lo encuentre primero gana +${EGG_PTS[0]} pts y el segundo +${EGG_PTS[1]}.${EGG_COMPETE.includes(me)?' ¡Apúrate! 👀':' (Tú lo buscas por diversión, sin puntos.)'}</p>${body}<div class="hints">${hints}</div>${found}`;
   if(keep&&$('eggTxt'))$('eggTxt').value=keep;
   if($('eggYes'))$('eggYes').onclick=()=>{eggMode='si';renderEgg();setTimeout(()=>$('eggTxt')?.focus(),50)};
   if($('eggNo'))$('eggNo').onclick=()=>{eggMode='no';renderEgg()};
@@ -248,7 +257,7 @@ function renderEgg(){
 }
 function renderEggRank(){
   const order=eggOrder(),fun=eggAll().filter(e=>!EGG_COMPETE.includes(e.player_id)),pend=(D.eggRank||[]).filter(e=>e.status==='pendiente');
-  $('eggRank').innerHTML=`<h3>⭐ Ranking del easter egg</h3>${order.length?`<div class="list">${order.map((e,i)=>`<div class="erow"><span class="pos">${i+1}º</span><span class="cv" data-p="${esc(e.player_id)}"></span><span><b>${esc(P(e.player_id).name)}</b><br><small class="muted">${new Date(e.created_at).toLocaleString('es-CL',{timeZone:'America/Santiago',weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small></span><b class="pts">+${EGG_PTS[i]||0}</b></div>`).join('')}</div>`:'<p class="muted">Ni Dani ni Marion lo han encontrado todavía.</p>'}${fun.length?`<p class="muted sm" style="margin-top:8px">También lo encontraron (por diversión): ${fun.map(e=>esc(P(e.player_id).name)).join(', ')}</p>`:''}${pend.length?`<p class="muted sm" style="margin-top:8px">En revisión: ${pend.map(e=>esc(P(e.player_id).name)).join(', ')}</p>`:''}`;
+  $('eggRank').innerHTML=`<h3>⭐ Ranking del easter egg</h3>${order.length?`<div class="list">${order.map((e,i)=>`<div class="erow"><span class="pos">${i+1}º</span><span class="cv" data-p="${esc(e.player_id)}"></span><span><b>${esc(P(e.player_id).name)}</b><br><small class="muted">${new Date(e.created_at).toLocaleString('es-CL',{timeZone:'America/Santiago',weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small></span><b class="pts">+${EGG_PTS[i]||0}</b></div>`).join('')}</div>`:'<p class="muted">Nadie lo ha encontrado todavía. 👀</p>'}${fun.length&&!EGG_COMPETE.includes(me)?`<p class="muted sm" style="margin-top:8px">También lo encontraron (por diversión): ${fun.map(e=>esc(P(e.player_id).name)).join(', ')}</p>`:''}${pend.length?`<p class="muted sm" style="margin-top:8px">En revisión: ${pend.map(e=>esc(P(e.player_id).name)).join(', ')}</p>`:''}`;
   fillAv($('eggRank'));
 }
 function renderEggAdmin(box){
@@ -414,6 +423,7 @@ async function defend(id){
   try{await Backend.startOwnerTurn(id);openGame(myP().game,{kind:'challenge',id,role:'owner',vs:a.name})}catch(e){toast(e.message,'bad');refresh()}
 }
 async function reveal(id){
+  markSeen(['r'+id]);
   if(!D.challenges.find(c=>c.id===id)?.winner)await refresh();
   const c=D.challenges.find(c=>c.id===id);if(!c||c.status!=='done')return;
   const sa=scoreOf(c.id,c.challenger)??0,sb=scoreOf(c.id,c.owner)??0,el=$('reveal');
@@ -682,6 +692,7 @@ function go(t,silent){
   TABS.forEach(x=>{const s=$('t-'+x);s.hidden=x!==t;if(x===t){s.classList.toggle('fromL',next<prev);s.style.animation='none';void s.offsetWidth;s.style.animation=''}});
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));
   if(!silent)FX.S.tab();scrollTo({top:0,behavior:'smooth'});
+  if(t==='amigo')gateAmigo();
   if(D){if(t==='ranking')renderRanking();if(t==='perfil'){draft=null;renderPerfil()}}
   scene&&scene.pause(t!=='inicio');
   if(scene&&t==='inicio'&&prev!==next)scene.resetEgg();
@@ -727,7 +738,7 @@ addEventListener('message',async e=>{
   }
   if(m.type==='quit'&&ctx.kind==='challenge')await sendChallenge(0,{abandono:true});
   if(m.type==='home'){
-    const c=ctx;
+    const c=ctx;quiet=true;if(c.kind==='challenge')markSeen(['r'+c.id]);
     if(c.kind==='challenge'&&!c.sent)await sendChallenge(0,{abandono:true});
     const res=c.kind==='challenge'?await c.res:null;
     ctx=null;await closeGame();await afterPoints();
@@ -735,9 +746,10 @@ addEventListener('message',async e=>{
       if(res.status==='done'){location.hash='desafios';reveal(c.id)}
       else{FX.S.good();await modal('🤫 Puntaje guardado en secreto',`Listo. Ahora le toca a <b>${esc(c.vs)}</b> defender su juego. Cuando juegue, se revela quién ganó con una animación sorpresa.`,[['¡OK!','']])}
     }
-    setTimeout(showGifts,600);
+    quiet=false;setTimeout(showGifts,600);
   }
 });
 
 boot();
 })();
+
