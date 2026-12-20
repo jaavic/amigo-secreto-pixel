@@ -36,7 +36,7 @@
 <div id="menu" class="overlay">
   <div class="title">RUN PIPA<br>RUN!</div>
   <div class="sub">Pipa comió demasiadas galletas de Navidad…<br>¡hay que quemar esa grasita!</div>
-  <div class="help box">• Haz CÍRCULOS con el dedo sobre la rueda, en el sentido del reloj, para que Pipa corra. Al revés, frenas.<br>• Corriendo quema GRASITA. Quema toda la del nivel antes de que se acabe el tiempo.<br>• Mantén la velocidad en la zona VERDE. Si la rueda va más rápido de lo que Pipa aguanta, ¡se suelta y da vueltas con la rueda! Pierdes una vida.<br>• Correr la cansa y le da sed. Frena y toca COMER o AGUA (o el plato y la botella). Cada semilla da energía… pero suma un poquito de grasita.<br>• Sin energía o sin agua, Pipa no aguanta nada.<br>• Toca la SEMILLA DORADA cuando aparezca: ¡turbo! Y cuidado con el gato y el calor.</div>
+  <div class="help box">• Haz CÍRCULOS RÁPIDOS con el dedo sobre la rueda, en el sentido del reloj, para que Pipa corra. Si paras, la rueda frena sola. Al revés, frenas.<br>• Corriendo quema GRASITA. Quema toda la del nivel antes de que se acabe el tiempo.<br>• Mantén la velocidad en la zona VERDE. Si la rueda va más rápido de lo que Pipa aguanta, ¡se suelta y da vueltas con la rueda! Pierdes una vida.<br>• Correr la cansa y le da sed. Frena y toca COMER o AGUA (o el plato y la botella). Cada semilla da energía… pero suma un poquito de grasita.<br>• Sin energía o sin agua, Pipa no aguanta nada.<br>• Quédate en el verde para armar RACHA x2 y x3 de puntos.<br>• Toca la SEMILLA DORADA cuando aparezca: ¡turbo! Y cuidado con el gato y el calor.</div>
   <button id="play" class="btn">¡A CORRER!</button>
   <div class="btns"><button class="btn alt" id="mhome">◀ VOLVER</button></div>
   <div class="best" id="mbest"></div>
@@ -106,7 +106,7 @@ const SPR={run:[0,1,2,3].map(f=>ham('run',f)),runT:[0,1,2,3].map(f=>ham('run',f,
 
 // ================= estado =================
 let timer=null,st='menu',paused=false,T=0,level=1,score=0,hearts=3,lv=null,time=0;
-let w=0,wa=0,s=0,energy=1,water=1,burned=0,eaten=0,goal=0,danger=0,tired=0,turbo=0,looseT=0,heatT=0,scareT=0;
+let va=0,greenT=0,mult=1,trail=[],w=0,wa=0,s=0,energy=1,water=1,burned=0,eaten=0,goal=0,danger=0,tired=0,turbo=0,looseT=0,heatT=0,scareT=0;
 let pipa={mode:'wheel',x:0,y:0,phi:0,face:1,t:0,anim:0,target:null,next:null,spin:0,dz:0};
 let parts=[],texts=[],ev={t:8,kind:null},gold=null,cat=null,hintT=0,lastIn=0,shake=0,flashMeter=0,stats={tumbles:0,seeds:0,sips:0,maxLv:1,cal:0};
 const WMAX=16;
@@ -122,7 +122,7 @@ function maxSafe(){return cl(lv.safeBase*(.55+.45*energy)-(water<=0?.1:0)+(turbo
 // ================= flujo =================
 function start(){score=0;hearts=3;stats={tumbles:0,seeds:0,sips:0,maxLv:1,cal:0};parts=[];texts=[];layout();PX.music.start('jingle',.13);startLevel(1);$('acts').classList.remove('hidden')}
 function startLevel(n){level=n;lv=makeLevel(n);stats.maxLv=n;time=lv.time;burned=0;eaten=0;goal=lv.goal;energy=Math.max(energy,.85);if(n===1){energy=1;water=1}water=Math.max(water,.7);
-  w=0;danger=0;tired=0;turbo=0;looseT=0;heatT=0;gold=null;cat=null;ev={t:rnd(7,11),kind:null};
+  w=0;danger=0;tired=0;turbo=0;greenT=0;mult=1;looseT=0;heatT=0;gold=null;cat=null;ev={t:rnd(7,11),kind:null};
   pipa={mode:'wheel',onW:true,x:cx,y:cy,phi:0,face:1,t:0,anim:0,target:null,next:null,spin:0,dz:0};
   st='intro';updHud();big('NIVEL '+n+'<br><small style="font-size:.45em;line-height:1.8">Quema '+goal+' de grasita<br>en '+lv.time+' segundos</small>',2300);timer={t:2.3,fn:()=>{if(st==='intro')st='play'}}}
 function levelWin(){st='win';SFX.level&&SFX.level();const bonus=300*level+Math.round(time)*20;score+=bonus;updHud();pipa.mode='happy';
@@ -142,7 +142,7 @@ $('c').addEventListener('pointerdown',e=>{if(paused)return;e.preventDefault();PX
     if(p.x>156&&p.y>floorY-104&&p.y<floorY+6){doDrink();return}}
   gest={a:Math.atan2(p.y-cy,p.x-cx),id:e.pointerId}});
 $('c').addEventListener('pointermove',e=>{if(!gest||paused)return;const p=V.pt(e),d=Math.hypot(p.x-cx,p.y-cy);if(d<10)return;const a=Math.atan2(p.y-cy,p.x-cx);let da=a-gest.a;gest.a=a;
-  while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;da=cl(da,-1.2,1.2);spin(da)});
+  while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;da=cl(da,-1.2,1.2);spin(da);trail.push({x:p.x,y:p.y,t:.35,c:da>0?'#ffffff':'#ff8080'});if(trail.length>24)trail.shift()});
 addEventListener('pointerup',()=>{gest=null});addEventListener('pointercancel',()=>{gest=null});
 function spin(da){if(st!=='play')return;lastIn=T;
   if(pipa.mode!=='wheel'){if(da>0.05&&pipa.mode!=='walk'&&pipa.mode!=='hop'&&pipa.mode!=='tumble'&&pipa.mode!=='dizzy')goWheel();return}
@@ -170,7 +170,7 @@ function bite(){energy=Math.min(1,energy+.075);eaten+=1.1;stats.seeds++;pipa.ani
 function sip(){water=Math.min(1,water+.12);stats.sips++;pipa.anim=.25;SFX.blip?SFX.blip():SFX.coin();
   for(let i=0;i<3;i++)parts.push({x:158,y:floorY-30,vx:rnd(-15,5),vy:rnd(-10,20),t:.4,c:'#80c8ff'});texts.push({s:'+💧',x:pipa.x+6,y:floorY-40,t:.8,c:'#80c8ff'})}
 function eatGold(){gold=null;turbo=7;big('¡SEMILLA DORADA!<br><small style="font-size:.5em">turbo 7 s</small>',1200);SFX.win();for(let i=0;i<24;i++)parts.push({x:cx,y:cy+R-14,vx:rnd(-60,60),vy:rnd(-70,10),t:.8,c:pick(['#ffd23c','#fff6c0','#ffffff'])})}
-function tumble(why){if(pipa.mode==='tumble')return;pipa.mode='tumble';pipa.t=0;pipa.phi=Math.max(pipa.phi,.4);stats.tumbles++;hearts--;updHud();SFX.boom();shake=.4;
+function tumble(why){if(pipa.mode==='tumble')return;greenT=0;mult=1;pipa.mode='tumble';pipa.t=0;pipa.phi=Math.max(pipa.phi,.4);stats.tumbles++;hearts--;updHud();SFX.boom();shake=.4;
   big(why,1400);danger=0;tired=0}
 
 // ================= simulación =================
@@ -178,15 +178,15 @@ function update(dt){
   T+=dt;if(timer&&(timer.t-=dt)<=0){const f=timer.fn;timer=null;f()}shake=Math.max(0,shake-dt);flashMeter=Math.max(0,flashMeter-dt*1.5);
   parts=parts.filter(p=>(p.t-=dt)>0&&(p.x+=p.vx*dt,p.y+=p.vy*dt,p.vy+=(p.g??90)*dt,true));
   texts=texts.filter(t=>(t.t-=dt)>0&&(t.y-=16*dt,true));
-  if(st==='menu'){w=6+Math.sin(T*.5)*2;wa+=w*dt;s=w/WMAX;pipa.anim+=dt*(4+s*18);return}
-  if(st==='over'||st==='win'){w*=Math.pow(.3,dt);wa+=w*dt;s=w/WMAX;if(pipa.mode==='tumble'){pipa.phi+=w*dt*.95;pipa.spin+=dt*8}pipa.anim+=dt*6;return}
+  if(st==='menu'){w=6+Math.sin(T*.5)*2;va+=w*dt*.6;s=w/WMAX;pipa.anim+=dt*(4+s*18);return}
+  if(st==='over'||st==='win'){w*=Math.pow(.3,dt);va+=w*dt*.6;s=w/WMAX;if(pipa.mode==='tumble'){pipa.phi+=w*dt*.95;pipa.spin+=dt*8}pipa.anim+=dt*6;return}
   // ---- rueda
-  const fr=looseT>0?.12:.38;
+  const fr=looseT>0?.6:1.5;
   if(pipa.mode==='wheel'||pipa.mode==='tumble'){
-    w+=wa*2.2;wa=0;w-=(w*fr+.35)*dt;if(w<0)w=0;
+    w+=wa*1.75;wa=0;w-=(w*fr+.6)*dt;if(w<0)w=0;
     if(scareT>0){scareT-=dt;w+=WMAX*.55*dt}
   }else{wa=0;w=Math.max(0,w-(w*.9+1)*dt)}
-  s=w/WMAX;
+  s=w/WMAX;va+=w*dt*.6;
   // ---- tiempo y eventos
   if(st==='play'){time-=dt;if(time<=0){time=0;updHud();if(burned<goal+eaten){pipa.mode='dizzy';pipa.t=0;gameOver('¡SE ACABÓ EL TIEMPO!');return}}}
   turbo=Math.max(0,turbo-dt);looseT=Math.max(0,looseT-dt);heatT=Math.max(0,heatT-dt);
@@ -200,10 +200,13 @@ function update(dt){
   // ---- Pipa en la rueda
   if(pipa.mode==='wheel'&&st==='play'){
     const ms=maxSafe();
-    if(s>=minRun){const b=(2.6+5.4*s)*s*dt*(turbo>0?1.6:1);burned+=b;stats.cal+=b;score+=Math.round(b*10)}else{const b=.4*s*dt;burned+=b;stats.cal+=b}
+    if(s>=minRun){const b=(2.6+5.4*s)*s*dt*(turbo>0?1.6:1);burned+=b;stats.cal+=b;score+=Math.round(b*10*mult)}else{const b=.4*s*dt;burned+=b;stats.cal+=b}
     if(s>.08)energy-=(.045+.11*s)*s*dt*lv.eMul*(water<=0?2.2:1);
     energy=Math.max(0,energy);
     if(s>ms){danger+=dt*(1+(s-ms)*6)}else danger=Math.max(0,danger-dt*1.6);
+    if(s>=minRun&&s<=ms){greenT+=dt;const m2=greenT>14?3:greenT>6?2:1;if(m2>mult){mult=m2;big(m2===2?'¡RACHA x2!':'¡IMPARABLE x3!',900);SFX.coin()}}else{greenT=Math.max(0,greenT-dt*3);if(greenT<1&&mult>1){mult=1}}
+    if(s>.35&&Math.random()<s*.45)parts.push({x:cx+rnd(-6,10),y:cy+R+2,vx:rnd(10,60)*s,vy:rnd(-40,-12),t:rnd(.2,.4),c:pick(['#e8cfa0','#f4e0b8','#c8a068'])});
+    if(s>=minRun&&Math.random()<dt*(3+s*8)){const th=Math.PI/2+pipa.phi;parts.push({x:cx+Math.cos(th)*(R-13)+rnd(-6,6),y:cy+Math.sin(th)*(R-13)-10,vx:rnd(-6,6),vy:rnd(-30,-18),t:.7,c:pick(['#ff9040','#ffd23c','#ff6020']),g:-10})}
     if(energy<=0&&s>minRun){tired+=dt}else tired=Math.max(0,tired-dt);
     pipa.phi+=((danger*.9)-pipa.phi)*Math.min(1,dt*6);
     if(danger>1)tumble('¡MUY RÁPIDO!');else if(tired>1.5)tumble('¡SE AGOTÓ!');
@@ -279,10 +282,11 @@ function drawWheel(){
   // aro trasero
   g.strokeStyle=RB;g.lineWidth=4;g.beginPath();g.arc(cx+dx,cy+dy,R,0,7);g.stroke();
   // rayos y eje (atrás)
-  g.strokeStyle=RM;g.lineWidth=2;for(let i=0;i<3;i++){const a=wa+i*2.094;g.beginPath();g.moveTo(cx+dx,cy+dy);g.lineTo(cx+dx+Math.cos(a)*(R-2),cy+dy+Math.sin(a)*(R-2));g.stroke()}
+  g.strokeStyle=RM;g.lineWidth=2;for(let i=0;i<3;i++){const a=va+i*2.094;g.beginPath();g.moveTo(cx+dx,cy+dy);g.lineTo(cx+dx+Math.cos(a)*(R-2),cy+dy+Math.sin(a)*(R-2));g.stroke()}
+  if(s>.2){for(let k=1;k<=3;k++){g.strokeStyle=`rgba(106,168,255,${(.35-k*.09)*Math.min(1,s*1.5)})`;g.lineWidth=2;for(let i=0;i<3;i++){const a=va-k*.16*Math.min(2,s*2.2)+i*2.094;g.beginPath();g.moveTo(cx+dx,cy+dy);g.lineTo(cx+dx+Math.cos(a)*(R-2),cy+dy+Math.sin(a)*(R-2));g.stroke()}}}
   g.fillStyle=RM;g.beginPath();g.arc(cx+dx,cy+dy,5,0,7);g.fill();g.fillStyle=RL;g.beginPath();g.arc(cx+dx-1,cy+dy-1,2,0,7);g.fill();
   // peldaños que giran
-  const n=36;for(let i=0;i<n;i++){const a=wa+i*2*Math.PI/n,ca=Math.cos(a),sa=Math.sin(a);
+  const n=36;for(let i=0;i<n;i++){const a=va+i*2*Math.PI/n,ca=Math.cos(a),sa=Math.sin(a);
     const x1=cx+dx+ca*R,y1=cy+dy+sa*R,x2=cx+ca*R,y2=cy+sa*R;g.strokeStyle=(sa>0.2)?(i%2?RL:RM):(i%2?RM:RB);g.lineWidth=2;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
 }
 function drawWheelFront(){
@@ -291,12 +295,17 @@ function drawWheelFront(){
   g.strokeStyle=RL;g.lineWidth=1;g.beginPath();g.arc(cx,cy,R+2.5,Math.PI*1.05,Math.PI*1.75);g.stroke();
   g.strokeStyle=RH;g.beginPath();g.arc(cx,cy,R+2.5,Math.PI*1.25,Math.PI*1.45);g.stroke();
   g.strokeStyle=RB;g.lineWidth=1;g.beginPath();g.arc(cx,cy,R-1,0,7);g.stroke();
+  // moño navideño amarrado al aro (se ve girar)
+  for(const [off,col,col2] of [[0,'#e8283c','#a81828'],[Math.PI,'#ffd23c','#c89a10']]){const a=va+off,bx=cx+Math.cos(a)*(R+1),by=cy+Math.sin(a)*(R+1);g.save();g.translate(Math.round(bx),Math.round(by));g.rotate(a+Math.PI/2);
+    g.fillStyle=col;g.fillRect(-5,-3,4,5);g.fillRect(1,-3,4,5);g.fillStyle=col2;g.fillRect(-1,-2,2,3);g.fillRect(-3,2,2,3);g.fillRect(1,2,2,3);g.restore()}
+  // marcas de velocidad sobre el aro
+  if(s>.25){const n2=Math.floor(2+s*6);for(let i=0;i<n2;i++){const a=-va*1.0+i*(6.283/n2);g.strokeStyle=`rgba(255,255,255,${Math.min(.55,(s-.25)*1.1)})`;g.lineWidth=1;g.beginPath();g.arc(cx,cy,R+4,a,a+.35+s*.4);g.stroke()}}
   // soporte delantero
   g.fillStyle=RM;g.beginPath();g.moveTo(cx-2,cy);g.lineTo(cx+2,cy);g.lineTo(cx+26,floorY-6);g.lineTo(cx+21,floorY-6);g.fill();g.beginPath();g.moveTo(cx-2,cy);g.lineTo(cx+2,cy);g.lineTo(cx-21,floorY-6);g.lineTo(cx-26,floorY-6);g.fill();
   g.fillStyle=RB;g.fillRect(cx-36,floorY-7,72,5);g.fillStyle=RL;g.fillRect(cx-36,floorY-7,72,1);g.fillStyle=RM;g.fillRect(cx-33,floorY-6,66,2);
   g.fillStyle=RL;g.beginPath();g.arc(cx,cy,3,0,7);g.fill();g.fillStyle=RH;g.fillRect(cx-1,cy-1,1,1);
   // motion blur de velocidad
-  if(s>.45){g.strokeStyle=`rgba(255,255,255,${Math.min(.35,(s-.45)*.8)})`;g.lineWidth=1;for(let i=0;i<3;i++){const a0=wa*1.0+i*2.1;g.beginPath();g.arc(cx,cy,R-4,a0,a0+.8);g.stroke()}}
+  if(s>.45){g.strokeStyle=`rgba(255,255,255,${Math.min(.35,(s-.45)*.8)})`;g.lineWidth=1;for(let i=0;i<3;i++){const a0=-va*1.6+i*2.1;g.beginPath();g.arc(cx,cy,R-4,a0,a0+.8);g.stroke()}}
 }
 function drawPipa(){
   const p=pipa;let spr,x,y,rot=0,flip=p.face<0;
@@ -311,6 +320,7 @@ function drawPipa(){
     g.drawImage(spr,-20,-20);g.restore();
     if(p.mode==='dizzy'||p.mode==='tumble'){for(let i=0;i<3;i++){const a=T*6+i*2.1;g.fillStyle='#ffd23c';g.fillRect(Math.round(x+Math.cos(a)*9),Math.round(y-16+Math.sin(a)*3),2,2)}}
     if(p.mode==='wheel'&&(energy<.25||water<=0)){const k=(T*2)%1;g.fillStyle='#a8e0ff';g.fillRect(Math.round(x+8),Math.round(y-16+k*8),1,2)}
+    if(p.mode==='wheel'&&s>.3){g.strokeStyle=`rgba(255,255,255,${Math.min(.6,s*.6)})`;g.lineWidth=1;for(let i=0;i<3;i++){const ly=Math.round(y-8+i*5+Math.sin(T*20+i)*1),ln=6+s*10,lx=Math.round(x-14-((T*90+i*7)%10));g.beginPath();g.moveTo(lx-ln,ly+.5);g.lineTo(lx,ly+.5);g.stroke()}}
     if(p.mode==='wheel'&&turbo>0&&Math.random()<.5)parts.push({x:x-12,y:y+4,vx:rnd(-40,-20),vy:rnd(-10,5),t:.3,c:pick(['#ffd23c','#fff6c0']),g:0});
     return}
   x=p.x;y=p.y;
@@ -330,6 +340,7 @@ function drawHud(){
   bar(6,y0,W-12,8,1-left/tot,'#f08a30','GRASITA '+Math.ceil(left));
   bar(6,y0+11,(W-16)/2,7,energy,'#ffd23c','ENERGÍA',energy<.2);
   bar(10+(W-16)/2,y0+11,(W-16)/2,7,water,'#3c9cf0','AGUA',water<.2);
+  if(mult>1){g.font='6px "Press Start 2P",monospace';g.textAlign='left';g.fillStyle=mult>2?'#ff6040':'#ffd23c';const k=1+.15*Math.sin(T*10);g.fillText('🔥 x'+mult,8,y0+40)}
   if(turbo>0){g.font='5px "Press Start 2P",monospace';g.fillStyle='#ffd23c';g.textAlign='right';g.fillText('TURBO '+Math.ceil(turbo),W-7,y0-3)}
   // velocímetro horizontal con zona verde
   {const vx=6,vy=y0+21,vw=W-12,vh=7,ms=maxSafe(),X=v=>vx+vw*cl(v/1.15,0,1);g.fillStyle='rgba(10,8,20,.75)';g.fillRect(vx-1,vy-1,vw+2,vh+2);
@@ -345,11 +356,12 @@ function draw(){
   if(cat){const k=Math.min(1,cat.t/0.6)-(cat.t>2.4?(cat.t-2.4)/0.6:0),x=W-10-k*22,y=cy-6;g.fillStyle='#707080';g.beginPath();g.arc(x+20,y,14,0,7);g.fill();g.fillStyle='#909aa8';g.beginPath();g.moveTo(x+8,y-8);g.lineTo(x+10,y-20);g.lineTo(x+17,y-12);g.fill();g.beginPath();g.moveTo(x+20,y-12);g.lineTo(x+26,y-20);g.lineTo(x+28,y-8);g.fill();
     g.fillStyle='#ffe040';g.fillRect(x+11,y-4,4,4);g.fillRect(x+20,y-4,4,4);g.fillStyle='#101010';g.fillRect(x+12,y-4,2,4);g.fillRect(x+21,y-4,2,4);g.fillStyle='#ff90a0';g.fillRect(x+16,y+1,2,2);
     for(let x2=6;x2<W-4;x2+=6)g.fillStyle='rgba(220,228,240,.35)',g.fillRect(x2,y-22,1,40)}
-  drawWheel();drawPipa();drawWheelFront();
+  const wob=s>.6?Math.round(Math.sin(T*50)*Math.min(1,(s-.6)*3)):0;g.save();g.translate(wob,0);drawWheel();drawPipa();drawWheelFront();g.restore();
   if(gold){const a=.6+.4*Math.sin(T*8);g.fillStyle=`rgba(255,220,80,${a*.4})`;g.beginPath();g.arc(gold.x,gold.y,7,0,7);g.fill();g.fillStyle='#ffd23c';g.fillRect(gold.x-2,gold.y-3,4,6);g.fillStyle='#fff6c0';g.fillRect(gold.x-1,gold.y-2,1,3);if(Math.random()<.3)parts.push({x:gold.x+rnd(-5,5),y:gold.y+rnd(-5,5),vx:0,vy:-10,t:.4,c:'#fff6c0',g:0})}
   for(const p of parts){g.fillStyle=p.c;g.fillRect(Math.round(p.x),Math.round(p.y),2,2)}
   g.textAlign='center';g.font='6px "Press Start 2P",monospace';
   texts.forEach(t=>{g.globalAlpha=Math.min(1,t.t*2);g.fillStyle=t.c;g.fillText(t.s,t.x,t.y);g.globalAlpha=1});
+  trail=trail.filter(q=>(q.t-=1/60)>0);for(const q of trail){g.globalAlpha=q.t/.35*.8;g.fillStyle=q.c;g.fillRect(Math.round(q.x)-1,Math.round(q.y)-1,3,3);g.globalAlpha=1}
   // ayuda del gesto
   if(hintT>0){g.globalAlpha=hintT*.9;g.strokeStyle='#ffffff';g.lineWidth=2;const a0=T*4;g.beginPath();g.arc(cx,cy,R-18,a0,a0+3.6);g.stroke();const ax=cx+Math.cos(a0+3.6)*(R-18),ay=cy+Math.sin(a0+3.6)*(R-18);g.fillStyle='#fff';g.beginPath();g.arc(ax,ay,4,0,7);g.fill();
     g.font='5px "Press Start 2P",monospace';g.fillStyle='#fff';g.fillText('¡GIRA CON EL DEDO!',cx,cy-R-6);g.globalAlpha=1}
